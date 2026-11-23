@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import NotFound from "@/pages/not-found";
 import Portfolio from "@/pages/Portfolio";
 import Resume from "@/pages/Resume";
 import Figma from "@/pages/Figma";
+import Sarvam from "@/pages/Sarvam";
 import Cursor from "@/components/Cursor";
 import RouteTransition from "@/components/RouteTransition";
 import Neko from "@/components/Neko";
@@ -22,26 +23,43 @@ function Router() {
     <Switch>
       <Route path="/resume" component={Resume} />
       <Route path="/figma" component={Figma} />
+      <Route path="/sarvam" component={Sarvam} />
       <Route path="/" component={isResumeHost ? Resume : Portfolio} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-export default function App() {
+function AppContent() {
+  const [location] = useLocation();
+  const isSarvamPage = location === "/sarvam";
+
   return (
-    <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-      {/* One canvas for the whole session — it outlives every route change. */}
-      <Suspense fallback={null}>
-        <AmbientField />
-      </Suspense>
+    <>
+      {!isSarvamPage && (
+        <Suspense fallback={null}>
+          <AmbientField />
+        </Suspense>
+      )}
       <div className="relative z-10">
         <Router />
       </div>
-      <Neko />
-      <Cursor />
-      <ImageScan />
-      <RouteTransition />
+      {!isSarvamPage && (
+        <>
+          <Neko />
+          <Cursor />
+          <ImageScan />
+          <RouteTransition />
+        </>
+      )}
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+      <AppContent />
     </WouterRouter>
   );
 }

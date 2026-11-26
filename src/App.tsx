@@ -4,7 +4,7 @@ import NotFound from "@/pages/not-found";
 import Portfolio from "@/pages/Portfolio";
 import Resume from "@/pages/Resume";
 import Figma from "@/pages/Figma";
-import Sarvam from "@/pages/Sarvam";
+import { Sarvam, Paytm } from "@/pages/Pitch";
 import Cursor from "@/components/Cursor";
 import RouteTransition from "@/components/RouteTransition";
 import Neko from "@/components/Neko";
@@ -39,6 +39,7 @@ function Router() {
       <Route path="/resume" component={Resume} />
       <Route path="/figma" component={Figma} />
       <Route path="/sarvam" component={Sarvam} />
+      <Route path="/paytm" component={Paytm} />
       <Route path="/" component={isResumeHost ? Resume : Portfolio} />
       <Route component={NotFound} />
     </Switch>
@@ -47,17 +48,17 @@ function Router() {
 
 function AppContent() {
   const [location] = useLocation();
-  const isSarvamPage = location === "/sarvam";
+  const isPitchPage = location === "/sarvam" || location === "/paytm";
 
   return (
     <>
-      {!isSarvamPage && (
+      {!isPitchPage && (
         <DeferredField path={location} />
       )}
       <div className="relative z-10">
         <Router />
       </div>
-      {!isSarvamPage && (
+      {!isPitchPage && (
         <>
           <Neko />
           <Cursor />

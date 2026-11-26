@@ -403,3 +403,175 @@
   }
   * { scroll-behavior: auto !important; }
 }
+
+/* ── Chapter breaks: ink runs down between chapters (InkBreak.tsx) ── */
+.ink-break { position: relative; height: clamp(13rem, 40svh, 26rem); }
+/* no WebGL: a plain split, paper on its own end */
+.ink-break--flat.ink-break--paper { background: linear-gradient(to bottom, transparent 55%, #f1ece2 55%); }
+.ink-break--flat.ink-break--ink { background: linear-gradient(to bottom, #f1ece2 45%, transparent 45%); }
+
+/* ── About: the city sketches sit in inked panels ── */
+.ink-panel { padding: 6px; background: #0e0e0e; border: 1.5px solid rgba(245, 240, 232, 0.72); box-shadow: 5px 5px 0 rgba(0, 180, 216, 0.32); }
+
+/* ── Hire: the name returns in strips ── */
+.hire-name { position: absolute; left: 50%; top: 50%; translate: -50% -50%; white-space: nowrap; pointer-events: none; font-family: var(--ff-display); font-weight: 800; font-size: clamp(1.9rem, 4.8vw, 4.8rem); line-height: 1; letter-spacing: -0.02em; color: #f5f0e8; }
+.hire-slice { position: absolute; inset: 0; }
+
+/* ── Hire: lanyard badge, hanging over the empty right column (wide screens) ── */
+.lanyard { display: none; }
+@media (min-width: 1024px) {
+  .lanyard { display: block; position: absolute; top: 0; right: max(var(--gutter), calc((100% - 80rem) / 2 + 0.5rem)); height: 1px; z-index: 20; }
+}
+.lanyard-card { position: absolute; width: 192px; border-radius: 12px; background: #f5f0e8; color: #0a0a0a; box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.25); transform-origin: 50% 0; touch-action: none; user-select: none; will-change: transform; }
+.lanyard-card.is-dragging { box-shadow: 0 36px 70px -20px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.lanyard-clip { position: absolute; left: 50%; top: -7px; width: 18px; height: 14px; translate: -50% 0; border-radius: 4px; background: linear-gradient(#cfd6d8, #8f9a9e); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.lanyard-slot { position: absolute; left: 50%; top: 10px; width: 34px; height: 6px; translate: -50% 0; border-radius: 99px; background: #0a0a0a; opacity: 0.8; }
+.lanyard-head { margin-top: 24px; padding: 4px 16px 0; border-top: 5px solid #00b4d8; }
+.lanyard-name { font-family: var(--ff-display); font-weight: 800; font-size: 1.35rem; line-height: 0.95; letter-spacing: -0.01em; }
+.lanyard-code { display: block; height: 18px; margin-top: 10px; background: repeating-linear-gradient(90deg, #0a0a0a 0 2px, transparent 2px 4px, #0a0a0a 4px 5px, transparent 5px 8px, #0a0a0a 8px 11px, transparent 11px 12px); opacity: 0.8; }
+
+/* ── Hero: left rail scroll cue ── */
+.hero-rail { display: none; }
+@media (min-width: 1024px) {
+  .hero-rail { position: absolute; left: calc(var(--gutter) * 0.5); bottom: clamp(2rem, 9svh, 5.5rem); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; pointer-events: none; }
+}
+.hero-rail-text { writing-mode: vertical-rl; rotate: 180deg; font-family: var(--ff-mono); font-size: 10px; letter-spacing: 0.35em; text-transform: uppercase; color: rgba(245, 240, 232, 0.55); }
+.hero-rail-line { position: relative; width: 1px; height: clamp(4rem, 15svh, 8.5rem); background: rgba(245, 240, 232, 0.16); overflow: hidden; }
+.hero-rail-drop { position: absolute; left: -1.5px; top: -28px; width: 4px; height: 26px; border-radius: 0 0 99px 99px; background: linear-gradient(to bottom, rgba(0, 180, 216, 0), #00b4d8); animation: rail-drip 2.4s cubic-bezier(0.55, 0, 0.35, 1) infinite; }
+@keyframes rail-drip { 0% { translate: 0 0; } 70%, 100% { translate: 0 calc(clamp(4rem, 15svh, 8.5rem) + 30px); } }
+
+/* ── Scroll rail (replaces the native scrollbar on the portfolio) ── */
+html.rail-scroll { scrollbar-width: none; }
+html.rail-scroll::-webkit-scrollbar { display: none; width: 0; }
+.scroll-rail { position: fixed; top: 0; right: 0; bottom: 0; width: 16px; z-index: 9997; pointer-events: none; }
+.scroll-rail-thumb { position: absolute; top: 0; right: 4px; width: 12px; display: flex; justify-content: center; pointer-events: auto; cursor: grab; touch-action: none; }
+.scroll-rail-ink { width: 6px; height: 100%; border-radius: 99px; background: #f5f0e8; transform: scaleY(var(--stretch, 1)); transform-origin: var(--origin, top); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.2s ease, background-color 0.3s ease; }
+/* ink over the paper chapters (set with the nav's paper switch) */
+html.on-paper .scroll-rail-ink { background: #141414; }
+.scroll-rail-thumb:hover .scroll-rail-ink, .scroll-rail-thumb.is-dragging .scroll-rail-ink { width: 9px; }
+.scroll-rail-thumb.is-dragging { cursor: grabbing; }
+@media (pointer: coarse) { .scroll-rail-thumb { pointer-events: none; right: 1px; } .scroll-rail-ink { width: 4px; } }
+
+@media (prefers-reduced-motion: reduce) { .hero-rail-drop { animation: none; top: 40%; } }
+
+/* ── Hero: the name settling in strips at load (useHeroAnimation) ── */
+.name-strip { position: absolute; inset: 0; white-space: nowrap; pointer-events: none; }
+
+/* ── Rolling button labels: the label rolls up, a copy rolls in from below ── */
+.roll { position: relative; display: inline-block; overflow: hidden; vertical-align: top; line-height: 1.25; }
+.roll-in { display: inline-block; transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1); }
+.roll::after { content: attr(data-text); position: absolute; left: 0; top: 100%; white-space: nowrap; transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1); }
+.group:hover .roll-in, .group:hover .roll::after, .group:focus-visible .roll-in, .group:focus-visible .roll::after { transform: translateY(-100%); }
+
+/* ── Nav links: an underline draws in from the left, leaves to the right ── */
+.nav-link { position: relative; }
+.nav-link::after { content: ""; position: absolute; left: 0; right: 0.3em; bottom: -6px; height: 1px; background: #00b4d8; transform: scaleX(0); transform-origin: right; transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nav-link:hover::after, .nav-link:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+
+/* ── Work cards: a glow and a lit border follow the cursor ── */
+.work-card::before, .work-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.35s ease; z-index: 2; }
+.work-card::after { background: radial-gradient(620px circle at var(--mx, 50%) var(--my, 50%), rgba(0, 180, 216, 0.24), rgba(0, 180, 216, 0.06) 40%, transparent 65%); }
+.work-card::before { padding: 1.5px; background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), #5fe3ff, rgba(0, 180, 216, 0.6) 30%, transparent 60%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.work-card { transition: box-shadow 0.45s ease, border-color 0.45s ease; }
+@media (pointer: fine) {
+  .work-card:hover::before, .work-card:hover::after { opacity: 1; }
+  .work-card:hover { border-color: rgba(0, 180, 216, 0.4); box-shadow: 0 0 0 1px rgba(0, 180, 216, 0.25), 0 0 70px -12px rgba(0, 180, 216, 0.55), 0 30px 80px -40px #000; }
+}
+/* touch: no cursor, so the card in view carries a resting glow along its top */
+@media (pointer: coarse) { .work-card::after { opacity: 1; background: radial-gradient(120% 60% at 50% 0%, rgba(0, 180, 216, 0.16), transparent 60%); } }
+
+/* project links: GitHub and live-site pills */
+.work-link { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.85rem; border-radius: 99px; font: 600 0.72rem/1 var(--ff-mono, ui-monospace, monospace); letter-spacing: 0.14em; text-transform: uppercase; transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease; }
+.work-link--code { color: #f5f0e8; border: 1px solid rgba(245, 240, 232, 0.25); background: rgba(245, 240, 232, 0.04); }
+.work-link--code:hover { border-color: #f5f0e8; background: #f5f0e8; color: #0b0b0b; transform: translateY(-2px); }
+.work-link--live { color: #001a20; background: #00b4d8; border: 1px solid #00b4d8; box-shadow: 0 0 22px -4px rgba(0, 180, 216, 0.7); }
+.work-link--live:hover { background: #5fe3ff; transform: translateY(-2px); box-shadow: 0 0 32px -2px rgba(0, 180, 216, 0.9); }
+.work-link:active { transform: translateY(0) scale(0.97); }
+.work-link:focus-visible { outline: 2px solid #00b4d8; outline-offset: 3px; }
+.work-link-arrow { transition: transform 0.25s ease; }
+.work-link:hover .work-link-arrow { transform: translate(2px, -2px); }
+.work-link-dot { width: 7px; height: 7px; border-radius: 50%; background: #001a20; box-shadow: 0 0 0 0 rgba(0, 26, 32, 0.6); animation: live-ping 1.8s ease-out infinite; }
+@keyframes live-ping { 70%, 100% { box-shadow: 0 0 0 6px rgba(0, 26, 32, 0); } }
+@media (prefers-reduced-motion: reduce) { .work-link-dot { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .roll-in, .roll::after, .nav-link::after { transition: none; }
+}
+
+/* ── Paper chapters ──────────────────────────────────────────────────────
+   About, X-Factor and FAQ sit on warm paper with near-black ink, like the
+   white panels of a comic between the black ones. The sections themselves
+   are written for the dark page, so their light-on-dark colours are mapped
+   to ink here instead of being duplicated per section. Teal text darkens to
+   a deep teal so it still passes contrast on paper; teal fills stay bright. */
+.paper { --paper: #f1ece2; --ink-on-paper: #141414; position: relative; isolation: isolate; background: var(--paper); color: var(--ink-on-paper); }
+/* faint halftone texture, heavier toward the corners like cheap print */
+.paper::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(rgba(20, 20, 20, 0.11) 1px, transparent 1.5px); background-size: 8px 8px; -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse at 50% 50%, transparent 35%, #000 100%); }
+
+.paper [class*="text-[#f5f0e8]/"] { color: rgba(20, 20, 20, 0.74); }
+.paper [class~="text-[#f5f0e8]"] { color: var(--ink-on-paper); }
+.paper [class*="text-[#00B4D8]"] { color: #006a80; }
+.paper [class*="border-white"] { border-color: rgba(20, 20, 20, 0.16); }
+.paper [class*="bg-white/"] { background-color: rgba(20, 20, 20, 0.035); }
+.paper [class*="bg-[#00B4D8]/"] { background-color: rgba(0, 120, 145, 0.08); }
+.paper [class*="border-[#00B4D8]/"] { border-color: rgba(0, 106, 128, 0.5); }
+
+/* About: the sketches become comic panels, the polaroid casts a hard shadow */
+.paper .ink-panel { background: #fffdf8; border: 2px solid var(--ink-on-paper); box-shadow: 6px 6px 0 var(--ink-on-paper); }
+.paper .about-photo { filter: drop-shadow(10px 12px 0 rgba(20, 20, 20, 0.88)) !important; }
+.paper .journey-path, .paper .journey-dot, .paper marker polygon { stroke: #006a80; }
+.paper marker polygon, .paper .journey-dot { fill: #006a80; }
+.paper .jl-border { background: #006a80 !important; }
+
+/* X-Factor: Venn on paper */
+.paper .venn-svg text { fill: var(--ink-on-paper); }
+.paper .venn-label:hover { fill: #006a80 !important; filter: none; }
+.paper .venn-photo { filter: drop-shadow(8px 8px 0 rgba(0, 180, 216, 0.35)); }
+
+/* FAQ: inked card edges, the spotlight in deep teal */
+.paper .faq-card { border-width: 1.5px; }
+.paper .faq-spot { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(0, 106, 128, 0.12), transparent 68%); }
+
+
+/* Venn and trait cards, inked */
+.paper .xf-cards > div { border: 1.5px solid var(--ink-on-paper); background: #fffdf8; box-shadow: 3px 3px 0 var(--ink-on-paper); }
+.paper .xf-cards > div .font-mono { color: #006a80 !important; }
+.paper .xf-cards > div:nth-child(2) .font-mono { color: var(--ink-on-paper) !important; }
+
+/* FAQ cards, inked; the open one gets the hard comic shadow */
+.paper .faq-card { border-color: rgba(20, 20, 20, 0.55); }
+.paper .faq-card[aria-expanded="true"] { border-color: var(--ink-on-paper); background: #fffdf8; box-shadow: 5px 5px 0 var(--ink-on-paper); }
+.paper .faq-mobile-item { border-color: rgba(20, 20, 20, 0.4); }
+.paper .faq-mobile-item[open] { border-color: var(--ink-on-paper); background: #fffdf8; box-shadow: 4px 4px 0 var(--ink-on-paper); }
+
+/* Nav over a paper chapter */
+nav.nav--paper { background-color: rgba(241, 236, 226, 0.95) !important; border-bottom-color: rgba(20, 20, 20, 0.12) !important; }
+nav.nav--paper [class*="text-[#f5f0e8]"] { color: rgba(20, 20, 20, 0.78); transition: color 0.45s ease; }
+nav.nav--paper a:hover, nav.nav--paper button:hover { color: #006a80; }
+
+/* ── X-Factor: painted Venn, quiet trait cards ── */
+.xf-card { transition: translate 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s ease; }
+.paper .xf-cards > .xf-card:hover { translate: 0 -2px; box-shadow: 4px 5px 0 var(--ink-on-paper); }
+
+/* About: city names under the sketches read clearly on paper */
+.paper .city-label { color: #141414; font-weight: 600; margin-top: 0.35rem; }
+
+/* ── Nav entrance: a scroll unrolling from the centre (useHeroAnimation) ── */
+.nav-fx { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  nav.nav-intro { background-color: transparent !important; border-bottom-color: transparent !important; }
+  nav.nav-intro .nav-fx { display: block; position: absolute; pointer-events: none; }
+  /* same fill as the nav itself, so the hand-over at the end is invisible */
+  nav.nav-intro .nav-roll { inset: 0; z-index: -1; background: rgba(10, 10, 10, 0.9); border-bottom: 1px solid rgba(255, 255, 255, 0.05); transform: scaleX(0); }
+  nav.nav-intro .nav-roller { top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #e9fbff; box-shadow: 0 0 14px 3px rgba(0, 180, 216, 0.85); opacity: 0; }
+  nav.nav-intro .nav-flash { inset: 0; background: #e9fbff; opacity: 0; }
+  nav.nav-intro a, nav.nav-intro .nav-chapter, nav.nav-intro .menu-btn { opacity: 0; }
+}
+
+/* ── Background doodles (Doodles.tsx): faint ink drawings under the content ── */
+.ink-chapter { position: relative; isolation: isolate; }
+.doodles { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.doodle { position: absolute; height: auto; user-select: none; }
+.doodles--ink .doodle { opacity: 0.24; }
+/* on black: the same drawings in paper-white, quieter still */
+.doodles--paper .doodle { opacity: 0.13; filter: invert(0.93); }

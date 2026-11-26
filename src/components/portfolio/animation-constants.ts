@@ -1,5 +1,4 @@
 // Narrow glyphs used while the hero name flickers into place.
-export const NAME_NOISE = "ABCDEFGHKLNOPRSTUVXYZ0123456789#%&*";
 // What the intro flickers through before it settles.
 export const LEAD_NOISE = "01{}[]<>/\\|=+*-_:;#%&?";
 // Water-drop hover: a displacement map for a round lens, drawn once. Red and
@@ -33,5 +32,3 @@ export function getLensMap() {
 }
 
 
-// Venn circle circumference for r=118
-export const VENN_CIRC = 741.4;

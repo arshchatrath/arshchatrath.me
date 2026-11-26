@@ -87,3 +87,26 @@ export function deviceTier(): Tier {
   }
   return (cachedTier = 2);
 }
+
+/**
+ * Runs `cb` once the opening is over: after the loader hands over
+ * (fieldState.introDone), the hero/nav entrance has had time to play, and the
+ * browser is idle. Creating a WebGL context can block the main thread for up
+ * to a second on Windows, so nothing builds one while the entrance plays.
+ * Returns a cancel function.
+ */
+export function afterEntrance(cb: () => void, isIntroDone: () => boolean): () => void {
+  let timer = 0, idle = 0, cancelled = false;
+  const ric = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1));
+  const wait = () => {
+    if (cancelled) return;
+    if (!isIntroDone()) { timer = window.setTimeout(wait, 100); return; }
+    timer = window.setTimeout(() => { idle = ric(() => { if (!cancelled) cb(); }, { timeout: 800 }); }, 1800);
+  };
+  wait();
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timer);
+    (window.cancelIdleCallback ?? window.clearTimeout)(idle);
+  };
+}

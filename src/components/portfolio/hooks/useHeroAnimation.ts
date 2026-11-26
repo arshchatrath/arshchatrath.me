@@ -2,7 +2,7 @@ import { useEffect, type RefObject } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { EASE, DUR, STAGGER, prefersReducedMotion } from "@/lib/motion";
-import { NAME_NOISE, LEAD_NOISE, getLensMap } from "../animation-constants";
+import { LEAD_NOISE, getLensMap } from "../animation-constants";
 gsap.registerPlugin(ScrollTrigger);
 
 export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean>) {
@@ -43,39 +43,9 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
         cacheLead();
       };
 
-      // The name forms out of noise: every letter rises in as a random
-      // character, flickers through a few more, and settles into place, left
-      // to right. Each letter's slot is pinned to its final width meanwhile,
-      // so the line doesn't jitter as the glyphs change.
-      // (Skipped on a first visit: the laser opening has already engraved the
-      // name in place, so it just appears inside its outline.)
+      // On a first visit the laser opening has already engraved the name in
+      // place; otherwise it arrives here. Either way it settles in strips.
       const engraved = nameEngraved.current;
-      const finals = heroChars.map((el) => el.textContent ?? "");
-      if (!engraved) {
-        heroChars.forEach((el) => {
-          el.style.width = `${el.getBoundingClientRect().width}px`;
-          el.style.textAlign = "center";
-        });
-      }
-      const scramble = { t: 0 };
-      let lastFlick = -1;
-      const scrambleStep = () => {
-        const flick = Math.floor(scramble.t * 24); // about 20 glyph changes a second
-        if (flick === lastFlick) return;
-        lastFlick = flick;
-        heroChars.forEach((el, i) => {
-          const settles = 0.3 + (i / heroChars.length) * 0.62;
-          el.textContent = scramble.t >= settles ? finals[i] : NAME_NOISE[(Math.random() * NAME_NOISE.length) | 0];
-        });
-      };
-      const settleName = () => {
-        heroChars.forEach((el, i) => {
-          el.textContent = finals[i];
-          el.style.width = "";
-          el.style.textAlign = "";
-        });
-      };
-      if (!engraved) scrambleStep();
 
       // The intro under the name decodes the same way: every character starts
       // as random ASCII and settles into place, left to right. Word widths
@@ -113,15 +83,92 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
       };
       decodeStep();
 
+      // The name is cut into horizontal strips that slide into line (the same
+      // move that closes the page at Hire Me). Strips are static copies laid
+      // over the real letters, which stay hidden until the strips meet, then
+      // take over so the live hover/breath effects keep working.
+      const sliceName = (tl: gsap.core.Timeline, at: number, cracked: boolean) => {
+        const host = nameEl?.querySelector<HTMLElement>(":scope > span");
+        if (!nameEl || !host) return;
+        const N = 6, offs = [-11, 8, -5, 12, -9, 6];
+        nameEl.style.position = "relative";
+        const strips = Array.from({ length: N }, (_, i) => {
+          const s = document.createElement("span");
+          s.setAttribute("aria-hidden", "true");
+          s.className = "name-strip";
+          s.style.clipPath = `inset(${(i * 100) / N}% -3% ${100 - ((i + 1) * 100) / N}% -3%)`;
+          s.innerHTML = host.innerHTML.replace(/hero-char|opacity-0/g, "");
+          return s;
+        });
+        tl.call(() => {
+          strips.forEach((s) => s.querySelectorAll<HTMLElement>("span").forEach((c) => { c.style.opacity = "1"; c.style.transform = "none"; }));
+          nameEl.append(...strips);
+          host.style.visibility = "hidden";
+        }, undefined, at);
+        if (cracked) {
+          // first visit: the engraved name is already in place, so it cracks
+          // apart for a moment and snaps back together
+          tl.to(strips, { xPercent: (i) => offs[i] * 0.6, duration: 0.16, ease: "power2.out" }, at + 0.02);
+          tl.to(strips, { xPercent: 0, duration: 0.8, ease: "power4.out", stagger: { each: 0.04, from: "center" } }, at + 0.2);
+        } else {
+          tl.fromTo(strips, { xPercent: (i) => offs[i], opacity: 0 },
+            { xPercent: 0, opacity: 1, duration: 0.95, ease: "power4.out", stagger: { each: 0.05, from: "center" } }, at);
+        }
+        tl.call(() => { host.style.visibility = ""; strips.forEach((s) => s.remove()); }, undefined, at + 1.15);
+      };
+
+      // the stat numbers' real text is kept in data-final, so a remount mid-count
+      // never takes a half-counted number as its target
+      const statCounts = gsap.utils.toArray<HTMLElement>(".stat-count");
+      statCounts.forEach((el) => { el.dataset.final ??= el.textContent ?? ""; });
+      const countTweens: gsap.core.Tween[] = [];
+
       const heroTl = gsap.timeline({ defaults: { ease: EASE.out } });
+      // The nav arrives like a scroll: rolled shut in the centre, it unrolls
+      // to both edges between two lit rollers, the links appearing as the
+      // rollers pass them, then the bar flashes once. Web Animations on
+      // transform/opacity only, so it runs on the compositor and stays smooth
+      // even while the page is still busy loading.
+      const navEl = document.querySelector<HTMLElement>("nav[aria-label='Primary']");
+      const navAnims: Animation[] = [];
+      let navTimer = 0;
+      const navDone = () => {
+        window.clearTimeout(navTimer);
+        navEl?.classList.remove("nav-intro");
+        navAnims.forEach((an) => an.cancel());
+        navAnims.length = 0;
+      };
+      // After the laser opening the loader's paper lifts from the bottom up
+      // and only uncovers the nav strip at the very end, so wait for it;
+      // without the opening, let the first busy frames of the load pass.
+      const navDelay = engraved ? 950 : 350;
+      const startNav = () => {
+        if (!navEl) return;
+        const D = 1000, W = window.innerWidth;
+        const ease = "cubic-bezier(0.77, 0, 0.18, 1)";
+        const fx = (s: string) => navEl.querySelector<HTMLElement>(s);
+        const roll = fx(".nav-roll"), rl = fx(".nav-roller--l"), rr = fx(".nav-roller--r"), flash = fx(".nav-flash");
+        if (roll) navAnims.push(roll.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: D, easing: ease, fill: "forwards" }));
+        ([[rl, -1], [rr, 1]] as const).forEach(([el, side]) => {
+          if (!el) return;
+          navAnims.push(el.animate([{ transform: "translateX(0)" }, { transform: `translateX(${(side * W) / 2}px)` }], { duration: D, easing: ease, fill: "forwards" }));
+          navAnims.push(el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: D, fill: "forwards" }));
+        });
+        navEl.querySelectorAll<HTMLElement>("a, .nav-chapter, .menu-btn").forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width) return;
+          const dist = Math.min(1, Math.abs(r.left + r.width / 2 - W / 2) / (W / 2));
+          navAnims.push(el.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }],
+            { duration: 420, delay: D * (0.2 + dist * 0.55), easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "both" }));
+        });
+        if (flash) navAnims.push(flash.animate([{ opacity: 0 }, { opacity: 0.5, offset: 0.2 }, { opacity: 0 }], { duration: 650, delay: D - 60, easing: "ease-out", fill: "both" }));
+        navTimer = window.setTimeout(navDone, D + 750);
+      };
+      if (navEl && typeof navEl.animate === "function") navTimer = window.setTimeout(startNav, navDelay);
+      else navDone();
       heroTl.fromTo(".hero-kicker", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: DUR.base }, 0);
-      if (engraved) {
-        heroTl.set(heroChars, { yPercent: 0, opacity: 1 }, 0);
-      } else {
-        heroTl
-          .fromTo(heroChars, { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.9, stagger: STAGGER.tight }, 0.05)
-          .to(scramble, { t: 1, duration: 1.15, ease: "none", onUpdate: scrambleStep, onComplete: settleName }, 0.05);
-      }
+      heroTl.set(heroChars, { yPercent: 0, opacity: 1 }, 0);
+      sliceName(heroTl, 0.05, engraved);
       heroTl
         // The portrait settles into place before the idle silhouettes begin.
         .fromTo(".hero-stamp", { scale: 0.96, y: 24 }, { scale: 1, y: 0, duration: 1.1, ease: EASE.out }, 0.3)
@@ -130,6 +177,21 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
         // the numbers rise out of their rule, like the letters of the name
         .fromTo(".hero-stats", { opacity: 0 }, { opacity: 1, duration: DUR.fast }, 0.55)
         .fromTo(".stat-num > span", { yPercent: 105 }, { yPercent: 0, duration: DUR.base, stagger: STAGGER.loose }, 0.55)
+        // and count up from zero as they rise ("8,000" → 8000, "Top 1" → 1)
+        .add(() => {
+          statCounts.forEach((el, i) => {
+            const final = el.dataset.final!;
+            const m = final.match(/^(\D*)([\d,]+)$/);
+            if (!m) return;
+            const target = Number(m[2].replace(/,/g, ""));
+            const n = { v: 0 };
+            countTweens[i] = gsap.to(n, {
+              v: target, duration: 1.4, delay: i * 0.12, ease: "power2.out",
+              onUpdate: () => { el.textContent = m[1] + Math.round(n.v).toLocaleString("en-US"); },
+              onComplete: () => { el.textContent = final; },
+            });
+          });
+        }, 0.55)
         .fromTo(".hero-cta", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: DUR.base }, 0.7)
         .add(cacheHeroCenters)
         // one breath through the letters, so the name reads as alive before
@@ -285,11 +347,17 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
         gsap.ticker.remove(leadTick);
         tagEl?.removeEventListener("pointerenter", onTagEnter);
         ripple?.kill();
-        settleName();
         settleLead();
         if (nameEl) nameEl.style.filter = "";
         heroST.kill();
         heroTl.kill();
+        navDone();
+        // an interrupted intro must not leave the name hidden under its strips
+        // or a stat frozen mid-count
+        nameEl?.querySelectorAll(".name-strip").forEach((s) => s.remove());
+        nameEl?.querySelector<HTMLElement>(":scope > span")?.style.removeProperty("visibility");
+        countTweens.forEach((t) => t?.kill());
+        statCounts.forEach((el) => { el.textContent = el.dataset.final ?? el.textContent; });
       };
     return heroCleanup;
   }, [intro]);

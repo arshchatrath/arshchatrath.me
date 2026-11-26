@@ -4,7 +4,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { EASE, DUR, STAGGER, prefersReducedMotion } from "@/lib/motion";
 import { SplitText } from "gsap/SplitText";
 import { fieldState } from "@/gl/fieldState";
-import { VENN_CIRC } from "../animation-constants";
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
 export function useSectionAnimations(pageReady: boolean, containerRef: RefObject<HTMLDivElement | null>, skewables: RefObject<HTMLElement[]>) {
@@ -27,7 +26,7 @@ export function useSectionAnimations(pageReady: boolean, containerRef: RefObject
         .toArray<HTMLElement>(root.querySelectorAll(".opacity-0, .hire-w0, .hire-w1, .hire-w2"))
         .filter((el) => !el.parentElement?.closest(".faq-card"));
       gsap.set(content, { opacity: 1 });
-      gsap.set(".venn-c1, .venn-c2, .venn-c3", { opacity: 1, attr: { strokeDashoffset: 0 } });
+      gsap.set(".venn-ink", { opacity: 1 });
       return;
     }
 
@@ -142,11 +141,28 @@ export function useSectionAnimations(pageReady: boolean, containerRef: RefObject
     // Panels are stacked with CSS sticky; this only reveals them and keeps the
     // category rail in step with whichever discipline you're reading.
     gsap.utils.toArray<HTMLElement>(".work-card").forEach((card) => {
+      // Enters tilted back like a page lying on a desk and flattens as it
+      // rises; scrubbed, so it tracks the scroll in both directions.
       gsap.fromTo(card,
-        { opacity: 0, y: 60, scale: 0.97 },
-        { opacity: 1, y: 0, scale: 1, duration: DUR.base, ease: EASE.out,
-          scrollTrigger: { trigger: card, start: "top 92%" } }
+        { opacity: 0, y: 90, rotateX: 24, transformPerspective: 1400, transformOrigin: "50% 100%" },
+        { opacity: 1, y: 0, rotateX: 0, ease: "none",
+          scrollTrigger: { trigger: card, start: "top bottom", end: "top 62%", scrub: 0.6 } }
       );
+
+      // Then a beat, then the captions land one at a time, Result last.
+      const caps = card.querySelectorAll<HTMLElement>(".work-cap");
+      const result = card.querySelector<HTMLElement>(".work-result");
+      gsap.set(caps, { opacity: 0, y: 14, clipPath: "inset(0 100% 0 0)" });
+      const capTl = gsap.timeline({ scrollTrigger: { trigger: card, start: "top 52%", once: true } });
+      // clearProps drops the clip once each lands, or it would crop Result's glow
+      capTl.to(caps, { opacity: 1, y: 0, clipPath: "inset(0 0% 0 0)", duration: 0.55, ease: EASE.out, stagger: 0.16, delay: 0.15, clearProps: "clipPath,transform" });
+      if (result) {
+        const landed = 0.15 + Array.from(caps).indexOf(result) * 0.16 + 0.55;
+        capTl.fromTo(result,
+          { boxShadow: "0 0 0px rgba(0,180,216,0)" },
+          { boxShadow: "0 0 32px rgba(0,180,216,0.38)", duration: 0.35, yoyo: true, repeat: 1, ease: "power2.out" },
+          landed);
+      }
     });
 
     const railItems = gsap.utils.toArray<HTMLElement>(".cat-item");
@@ -173,18 +189,32 @@ export function useSectionAnimations(pageReady: boolean, containerRef: RefObject
 
 
     // ── SECTION 6: Venn diagram ─────────────────────────────────────────────
+    // Each painted circle blooms open from its centre, the way a wash
+    // spreads on wet paper; labels and guides settle in after.
     const vennTl = gsap.timeline({ scrollTrigger: { trigger: ".venn-section", start: "top 65%" } });
-    // Draw each circle stroke (strokeDashoffset → 0) simultaneously growing fill
     vennTl
-      .fromTo(".venn-c1",
-        { attr: { strokeDashoffset: VENN_CIRC }, opacity: 0 },
-        { attr: { strokeDashoffset: 0 }, opacity: 1, duration: 1.4, ease: "power2.out" })
-      .fromTo(".venn-c2",
-        { attr: { strokeDashoffset: VENN_CIRC }, opacity: 0 },
-        { attr: { strokeDashoffset: 0 }, opacity: 1, duration: 1.4, ease: "power2.out" }, "-=1.0")
-      .fromTo(".venn-c3",
-        { attr: { strokeDashoffset: VENN_CIRC }, opacity: 0 },
-        { attr: { strokeDashoffset: 0 }, opacity: 1, duration: 1.4, ease: "power2.out" }, "-=1.0");
+      .fromTo(".venn-ink",
+        { opacity: 0, clipPath: "circle(8% at 50% 50%)" },
+        { opacity: 1, clipPath: "circle(72% at 50% 50%)", duration: 1.8, ease: "power3.out", stagger: 0.35 })
+      .fromTo(".venn-x", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power1.out" }, "-=0.9")
+      .fromTo(".venn-guide", { opacity: 0 }, { opacity: 1, duration: 0.6, stagger: 0.1 }, "-=0.9")
+      .fromTo(".venn-label",
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.9, ease: "power3.out", stagger: 0.12 }, "<");
+
+    // The three skills drift together as you scroll in, so the overlap forms
+    // while you read (scrubbed, with lag so it glides rather than tracks).
+    const meet = { trigger: ".venn-section", start: "top 85%", end: "top 25%", scrub: 1.5 };
+    gsap.fromTo(".venn-g1", { x: -26, y: -16 }, { x: 0, y: 0, ease: "none", scrollTrigger: meet });
+    gsap.fromTo(".venn-g2", { x: 26, y: -16 }, { x: 0, y: 0, ease: "none", scrollTrigger: meet });
+    gsap.fromTo(".venn-g3", { y: 30 }, { y: 0, ease: "none", scrollTrigger: meet });
+
+    // Photo drifts slightly against the scroll; trait cards rise in turn
+    gsap.fromTo(".xf-photo", { yPercent: 5 }, { yPercent: -4, ease: "none", scrollTrigger: { trigger: ".venn-section", start: "top bottom", end: "bottom top", scrub: true } });
+    gsap.fromTo(".xf-card",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 1, ease: "power3.out", stagger: 0.12,
+        scrollTrigger: { trigger: ".xf-cards", start: "top 90%" } });
 
     const arrowPath = document.querySelector<SVGPathElement>(".venn-arrow");
     if (arrowPath) {
@@ -197,12 +227,83 @@ export function useSectionAnimations(pageReady: boolean, containerRef: RefObject
     }
 
     // ── SECTION 7: Hire Me ──────────────────────────────────────────────────
-    // Word flip for HIRE ME <3
-    gsap.fromTo([".hire-w0", ".hire-w1", ".hire-w2"],
+    // The hero name comes back in strips, holds for a beat, splits apart,
+    // and HIRE ME <3 flips up in its place.
+    const hireTl = gsap.timeline({ scrollTrigger: { trigger: ".hire-section", start: "top 70%" } });
+    const slices = gsap.utils.toArray<HTMLElement>(".hire-slice");
+    if (slices.length) {
+      const offs = [-16, 12, -9, 18, -13];
+      hireTl
+        .fromTo(slices,
+          { xPercent: (i) => offs[i % offs.length], opacity: 0 },
+          { xPercent: 0, opacity: 1, duration: 0.75, ease: "power3.out", stagger: 0.06 })
+        .to(slices, { xPercent: (i) => (i % 2 ? 1 : -1) * 24, opacity: 0, duration: 0.45, ease: "power2.in", stagger: 0.04 }, "+=0.55");
+    }
+    hireTl.fromTo([".hire-w0", ".hire-w1", ".hire-w2"],
       { rotateX: 90, opacity: 0, transformPerspective: 1200, transformOrigin: "bottom center" },
-      { rotateX: 0, opacity: 1, stagger: 0.28, duration: 0.9, ease: "power3.out",
-        scrollTrigger: { trigger: ".hire-section", start: "top 70%" } }
+      { rotateX: 0, opacity: 1, stagger: 0.28, duration: 0.9, ease: "power3.out" },
+      slices.length ? "-=0.2" : 0
     );
+
+    // The nav turns to paper while it sits over a paper chapter, so it never
+    // blurs into a grey band. The liquid seams either side are half paper, so
+    // the switch happens at each seam's middle, not at the chapter's edge.
+    const nav = document.querySelector<HTMLElement>("nav[aria-label='Primary']");
+    if (nav) gsap.utils.toArray<HTMLElement>(".paper").forEach((paper) => {
+      const before = paper.previousElementSibling?.classList.contains("ink-break") ? paper.previousElementSibling : null;
+      const after = paper.nextElementSibling?.classList.contains("ink-break") ? paper.nextElementSibling : null;
+      ScrollTrigger.create({
+        trigger: before ?? paper, start: before ? "center 30px" : "top 60px",
+        endTrigger: after ?? paper, end: after ? "center 30px" : "bottom 60px",
+        onToggle: (self) => {
+          nav.classList.toggle("nav--paper", self.isActive);
+          document.documentElement.classList.toggle("on-paper", self.isActive);
+        },
+      });
+    });
+
+    // About paragraph: every word starts dim and lights up as you scroll past
+    // it, pacing the read. Scrubbed, so it dims again if you scroll back.
+    gsap.utils.toArray<HTMLElement>(".scrub-words").forEach((el) => {
+      const split = SplitText.create(el, { type: "words" });
+      splits.push(split);
+      gsap.fromTo(split.words, { opacity: 0.16 }, {
+        opacity: 1, ease: "none", stagger: 0.1,
+        scrollTrigger: { trigger: el, start: "top 82%", end: "bottom 48%", scrub: 0.6 },
+      });
+    });
+
+    // Photos unveil from the bottom edge while settling from 1.15 to 1.
+    // The clip is dropped afterwards so drop shadows aren't cut off.
+    gsap.utils.toArray<HTMLElement>(".clip-reveal").forEach((img) => {
+      gsap.fromTo(img,
+        { clipPath: "inset(100% 0% 0% 0%)", scale: 1.15 },
+        { clipPath: "inset(0% 0% 0% 0%)", scale: 1, duration: 1.3, ease: "power4.out", clearProps: "clipPath",
+          scrollTrigger: { trigger: img, start: "top 85%", once: true } });
+    });
+
+    // Work cards: a soft glow and a lit border follow the cursor (fine pointers)
+    if (window.matchMedia("(pointer: fine)").matches) {
+      gsap.utils.toArray<HTMLElement>(".work-card").forEach((card) => {
+        listen(card, "pointermove", (e) => {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty("--mx", `${(e as PointerEvent).clientX - r.left}px`);
+          card.style.setProperty("--my", `${(e as PointerEvent).clientY - r.top}px`);
+        });
+      });
+    }
+
+    // About: the photo drifts slowly, the city panels faster (inset parallax)
+    gsap.fromTo(".about-photo", { y: 24 }, { y: -24, ease: "none",
+      scrollTrigger: { trigger: ".about-section", start: "top bottom", end: "bottom top", scrub: 1 } });
+    // Each panel moves with its caption (the column), so it never slides
+    // over the city name. Phones skip it.
+    if (window.matchMedia("(min-width: 768px)").matches) gsap.utils.toArray<HTMLElement>(".about-inset").forEach((el, i) => {
+      // yPercent, so it stacks with the column's own fade-up (which tweens y)
+      const d = 6 + i * 4;
+      gsap.fromTo(el.parentElement, { yPercent: d }, { yPercent: -d, ease: "none",
+        scrollTrigger: { trigger: ".journey-map", start: "top bottom", end: "bottom top", scrub: 1 } });
+    });
 
     // Parallax (0.4 ratio — more pronounced)
     const drift = () => (window.innerWidth < 768 ? 28 : 130);
@@ -341,6 +442,14 @@ export function useSectionAnimations(pageReady: boolean, containerRef: RefObject
         scrollTrigger: { trigger: ".faq-section", start: "top 75%" } }
     );
 
+    // Background doodles drift against the scroll at slightly different
+    // depths (transform only, so it stays on the compositor)
+    gsap.utils.toArray<HTMLElement>(".doodle").forEach((el, i) => {
+      const d = 30 + (i % 3) * 22;
+      gsap.fromTo(el, { y: d }, { y: -d, ease: "none",
+        scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true } });
+    });
+
     // ── Generic fade-up ─────────────────────────────────────────────────────
     document.querySelectorAll(".fade-up").forEach(el => {
       gsap.fromTo(el,
@@ -363,6 +472,7 @@ export function useSectionAnimations(pageReady: boolean, containerRef: RefObject
       window.removeEventListener("load", refresh);
       splits.forEach(sp => sp.revert());
       tickers.forEach(fn => gsap.ticker.remove(fn));
+      document.documentElement.classList.remove("on-paper");
     };
     }, containerRef);
     return () => context.revert();

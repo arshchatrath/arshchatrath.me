@@ -34,6 +34,7 @@ function FaqBoard() {
             key={q}
             type="button"
             data-hover
+            data-cursor={open ? undefined : "READ"}
             aria-expanded={open}
             aria-label={q}
             onClick={() => setActive(i)}
@@ -108,7 +109,7 @@ function FaqBoard() {
 export default function FaqSection() {
 
   return (
-      <section id="faq" className="faq-section skewable section-y overflow-hidden">
+      <section id="faq" className="faq-section section-y overflow-hidden">
         <div className="max-w-7xl mx-auto gutter-x">
           <div className="text-center block-gap">
             <p className="font-mono text-xs tracking-[0.3em] uppercase text-[#00B4D8] mb-3 fade-up">Before you ask</p>

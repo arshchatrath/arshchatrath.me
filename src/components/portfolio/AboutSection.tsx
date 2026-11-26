@@ -5,7 +5,7 @@ import thaparUniversity from "@imgs/Thapar university patiala.webp";
 export default function AboutSection() {
 
   return (
-      <section id="about" className="about-section skewable section-pad max-w-7xl mx-auto">
+      <section id="about" className="about-section section-pad max-w-7xl mx-auto">
         {/* A crisscross: photo | intro on top, journey lines | map below.
             Phones read it in order: intro, photo, lines, map. From tablet up
             the top row sits on the seam and the bottom row hangs from it, so
@@ -21,7 +21,7 @@ export default function AboutSection() {
             <p className="text-[#00B4D8] font-mono text-xs uppercase tracking-[0.3em] mt-4 mb-6">
               Thapar Institute, Patiala
             </p>
-            <p className="reveal-copy text-[#f5f0e8]/70 leading-relaxed" style={{ fontFamily: "var(--ff-body)" }}>
+            <p className="scrub-words text-[#f5f0e8]/85 leading-relaxed" style={{ fontFamily: "var(--ff-body)" }}>
               Most of what I have built started as something that annoyed me. A community
               nobody was showing up to. A capstone scramble spread across WhatsApp groups.
               A job hunt eating an hour every morning. I research it, test it, measure it,
@@ -33,8 +33,8 @@ export default function AboutSection() {
 
           {/* Photo (top left) */}
           <div className="about-right opacity-0 flex justify-center md:col-start-1 md:row-start-1 md:self-end">
-            <div style={{ transform: "rotate(-3deg)", filter: "drop-shadow(0 20px 50px rgba(0,180,216,0.12))" }}>
-              <img src={arshCrossedArm} width={528} height={660} alt="Arsh Chatrath, arms crossed" className="w-[min(18rem,72vw)] md:w-[min(26rem,40vw)] h-auto object-contain" loading="lazy" decoding="async" />
+            <div className="about-photo" style={{ transform: "rotate(-3deg)", filter: "drop-shadow(0 20px 50px rgba(0,180,216,0.12))" }}>
+              <img src={arshCrossedArm} width={528} height={660} alt="Arsh Chatrath, arms crossed" className="clip-reveal w-[min(18rem,72vw)] md:w-[min(26rem,40vw)] h-auto object-contain" loading="lazy" decoding="async" />
             </div>
           </div>
 
@@ -59,8 +59,10 @@ export default function AboutSection() {
           <div className="journey-map w-full max-w-[36rem] flex items-end justify-between gap-3 relative md:col-start-2 md:row-start-2 md:self-start">
             {/* Amritsar */}
             <div className="flex flex-col items-center gap-2 fade-up">
-              <img src={goldenTemple} width={318} height={188} alt="Golden Temple, Amritsar" className="w-[clamp(7.5rem,15vw,13rem)] h-auto object-contain drop-shadow-xl" loading="lazy" decoding="async" />
-              <span className="font-mono text-xs tracking-widest uppercase text-[#f5f0e8]/50">Amritsar</span>
+              <div className="ink-panel about-inset -rotate-[1.5deg]">
+                <img src={goldenTemple} width={318} height={188} alt="Golden Temple, Amritsar" className="w-[clamp(7.5rem,15vw,13rem)] h-auto object-contain" loading="lazy" decoding="async" />
+              </div>
+              <span className="city-label font-mono text-xs tracking-widest uppercase text-[#f5f0e8]/80">Amritsar</span>
             </div>
 
             {/* Traveling dashed SVG arrow */}
@@ -88,8 +90,10 @@ export default function AboutSection() {
 
             {/* Thapar */}
             <div className="flex flex-col items-center gap-2 fade-up">
-              <img src={thaparUniversity} width={368} height={222} alt="Thapar University, Patiala" className="w-[clamp(7.5rem,15vw,13rem)] h-auto object-contain drop-shadow-xl" loading="lazy" decoding="async" />
-              <span className="font-mono text-xs tracking-widest uppercase text-[#f5f0e8]/50">Patiala</span>
+              <div className="ink-panel about-inset rotate-[1.2deg]">
+                <img src={thaparUniversity} width={368} height={222} alt="Thapar University, Patiala" className="w-[clamp(7.5rem,15vw,13rem)] h-auto object-contain" loading="lazy" decoding="async" />
+              </div>
+              <span className="city-label font-mono text-xs tracking-widest uppercase text-[#f5f0e8]/80">Patiala</span>
             </div>
           </div>
         </div>

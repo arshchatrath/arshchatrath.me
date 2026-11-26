@@ -54,6 +54,7 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
                     key={c.name}
                     type="button"
                     data-hover
+                    data-cursor="JUMP"
                     onClick={() => jumpToCategory(c.name)}
                     className="cat-item block w-full cursor-pointer text-left"
                     data-cat={c.name}
@@ -95,13 +96,13 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
               <article
                 key={proj.index}
                 data-cat={proj.category}
-                className="work-card group opacity-0 md:sticky rounded-2xl border border-white/12 bg-[#0b0b0b] overflow-hidden shadow-[0_-8px_40px_-12px_rgba(0,0,0,0.9),0_30px_80px_-40px_rgba(0,0,0,1)]"
+                className="work-card group opacity-0 relative md:sticky rounded-2xl border border-white/12 bg-[#0b0b0b] overflow-hidden shadow-[0_-8px_40px_-12px_rgba(0,0,0,0.9),0_30px_80px_-40px_rgba(0,0,0,1)]"
                 style={{ top: "calc(7.5rem + " + i * 10 + "px)" }}
               >
                 {/* Media strip — banner art stays at its designed 120px */}
                 <div className="relative flex items-center justify-center overflow-hidden border-b border-white/8" style={{ height: 120, background: "#161616" }}>
                   {proj.img ? (
-                    <img src={proj.img} width={1000} height={194} alt={proj.title} className="w-full h-full object-contain" loading="lazy" decoding="async" />
+                    <img src={proj.img} width={1000} height={194} alt={proj.title} className="w-full h-full object-contain transition-transform duration-700 ease-out group-hover:scale-[1.04]" loading="lazy" decoding="async" />
                   ) : (
                     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-6 text-center">
                       {proj.flow?.map((f) => (
@@ -130,20 +131,32 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
                       {proj.category}
                     </span>
                     {proj.links && (
-                      <div className="flex gap-4">
-                        {proj.links.map((l) => (
-                          <a
-                            key={l.href}
-                            href={l.href}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            data-hover
-                            data-cursor="OPEN"
-                            className="font-mono text-xs uppercase tracking-[0.22em] text-[#f5f0e8]/55 underline-offset-4 transition-colors hover:text-[#00B4D8] hover:underline"
-                          >
-                            {l.label} ↗
-                          </a>
-                        ))}
+                      <div className="relative z-[3] flex flex-wrap gap-2">
+                        {proj.links.map((l) => {
+                          const gh = l.href.includes("github.com");
+                          return (
+                            <a
+                              key={l.href}
+                              href={l.href}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              data-hover
+                              data-cursor="OPEN"
+                              aria-label={`${l.label}: ${proj.title} (opens in a new tab)`}
+                              className={"work-link " + (gh ? "work-link--code" : "work-link--live")}
+                            >
+                              {gh ? (
+                                <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+                                  <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+                                </svg>
+                              ) : (
+                                <span aria-hidden="true" className="work-link-dot" />
+                              )}
+                              <span>{gh ? (l.label === "Code" ? "GitHub" : l.label) : "Live site"}</span>
+                              <span aria-hidden="true" className="work-link-arrow">↗</span>
+                            </a>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -159,19 +172,19 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
                         ["My Role", proj.role],
                         ["Approach", proj.approach],
                       ].map(([label, text]) => (
-                        <div key={label} className="border-l border-white/12 pl-4">
-                          <dt className="font-mono text-xs uppercase tracking-[0.2em] text-[#00B4D8]/70">{label}</dt>
+                        <div key={label} className="work-cap border-l border-white/12 pl-4">
+                          <dt className="font-mono text-xs uppercase tracking-[0.2em] text-[#00B4D8]/85">{label}</dt>
                           <dd className="mt-1 text-[13px] leading-relaxed text-[#f5f0e8]/85">{text}</dd>
                         </div>
                       ))}
                     </dl>
 
                     <div className="flex flex-col gap-4">
-                      <div className="rounded-lg border border-[#00B4D8]/25 bg-[#00B4D8]/[0.07] px-4 py-3">
+                      <div className="work-cap work-result rounded-lg border border-[#00B4D8]/25 bg-[#00B4D8]/[0.07] px-4 py-3">
                         <span className="block font-mono text-xs uppercase tracking-[0.2em] text-[#00B4D8]">Result</span>
                         <p className="mt-1 text-[14px] font-semibold leading-relaxed text-[#f5f0e8]">{proj.result}</p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="work-cap flex flex-wrap gap-2">
                         {proj.stack.map((t) => (
                           <span key={t} className="rounded-full border border-white/12 px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-[#f5f0e8]/50">
                             {t}

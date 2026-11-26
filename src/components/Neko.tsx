@@ -273,7 +273,7 @@ export default function Neko() {
             aria-checked={follow}
             data-hover
             onClick={() => setFollow((f) => !f)}
-            className="flex items-center gap-3 rounded-full border border-white/10 bg-[#0b0b0b]/85 py-2 pl-4 pr-2.5 font-mono text-xs tracking-[0.06em] text-[#f5f0e8]/75 backdrop-blur transition-colors hover:border-[#00B4D8]/50 hover:text-[#f5f0e8]"
+            className="flex items-center gap-3 rounded-full border border-white/10 bg-[#0b0b0b]/85 py-2 pl-4 pr-2.5 font-mono text-xs tracking-[0.06em] text-[#f5f0e8]/75 transition-colors hover:border-[#00B4D8]/50 hover:text-[#f5f0e8]"
           >
             Do you like cats?
             <span

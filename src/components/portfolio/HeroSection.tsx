@@ -15,6 +15,13 @@ export default function HeroSection({ lenisRef }: ScrollProps) {
         {/* Binary rain on the right, fading out towards the text (wide screens) */}
         <BinaryRain />
 
+        {/* Left rail: a scroll cue where a drop of ink keeps running down the
+            line, the same teal ink that breaks the chapters below. */}
+        <div aria-hidden="true" className="hero-rail">
+          <span className="hero-rail-text">Scroll · the story</span>
+          <span className="hero-rail-line"><span className="hero-rail-drop" /></span>
+        </div>
+
         {/* Water drop: a lens (set from the effect) laid on a flat grey map.
             Grey means "don't move"; sRGB keeps that grey the exact midpoint. */}
         <svg aria-hidden="true" width="0" height="0" className="absolute">
@@ -91,7 +98,7 @@ export default function HeroSection({ lenisRef }: ScrollProps) {
                 <li key={p.v} className="hero-stat pt-3 pr-2 [&+&]:border-l [&+&]:border-white/10 [&+&]:pl-3 md:[&+&]:pl-5">
                   <span className="stat-num block overflow-hidden">
                     <span className="block">
-                      {p.n}<span className="text-[#00B4D8]">{p.s}</span>
+                      <span className="stat-count">{p.n}</span><span className="text-[#00B4D8]">{p.s}</span>
                     </span>
                   </span>
                   <span className="mt-1.5 block font-mono text-xs uppercase leading-snug tracking-[0.08em] text-[#f5f0e8]/60">{p.v}</span>
@@ -107,7 +114,7 @@ export default function HeroSection({ lenisRef }: ScrollProps) {
                 onClick={(e) => { e.preventDefault(); lenisRef.current?.scrollTo("#hire", { offset: -72 }); }}
                 className="hero-btn group inline-flex items-center gap-3 rounded-[3px] bg-[#00B4D8] px-5 py-3 text-base font-semibold text-[#0a0a0a]"
               >
-                Hire me
+                <span className="roll" data-text="Hire me"><span className="roll-in">Hire me</span></span>
                 <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">→</span>
               </a>
               <a

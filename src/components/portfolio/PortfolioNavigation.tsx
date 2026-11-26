@@ -1,8 +1,29 @@
 import { NAV_LINKS } from "./content";
 import { usePortfolioNavigation } from "./hooks/usePortfolioNavigation";
-import type { RefObject } from "react";
+import type { MouseEvent as ReactMouseEvent, RefObject } from "react";
 import type Lenis from "lenis";
+import { prefersReducedMotion } from "@/lib/motion";
 type ScrollProps = { lenisRef: RefObject<Lenis | null> };
+
+// Hover: the label runs through random glyphs and resolves left to right,
+// the same decode the hero intro uses. The link's aria-label keeps its
+// accessible name steady while the visible text churns.
+const GLYPHS = "ABCDEFGHKLMNOPRSTUVXYZ#%&*/<>";
+const scrambleLabel = (e: ReactMouseEvent<HTMLElement>) => {
+  const el = e.currentTarget.querySelector<HTMLElement>(".nav-label");
+  if (!el || prefersReducedMotion()) return;
+  const final = (el.dataset.text ??= el.textContent ?? "");
+  cancelAnimationFrame(Number(el.dataset.raf ?? 0));
+  const start = performance.now();
+  const step = (now: number) => {
+    const p = (now - start) / 420;
+    el.textContent = p >= 1 ? final : [...final]
+      .map((c, i) => (c === " " || p > i / final.length ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0]))
+      .join("");
+    if (p < 1) el.dataset.raf = String(requestAnimationFrame(step));
+  };
+  el.dataset.raf = String(requestAnimationFrame(step));
+};
 
 
 export default function PortfolioNavigation({ lenisRef }: ScrollProps) {
@@ -11,8 +32,14 @@ export default function PortfolioNavigation({ lenisRef }: ScrollProps) {
     <>
       <nav
         aria-label="Primary"
-        className="fixed top-0 left-0 w-full z-40 flex items-center justify-between gutter-x py-4 sm:py-5 backdrop-blur-md bg-[#0a0a0a]/70 sm:bg-[#0a0a0a]/50 border-b border-white/5"
+        className="nav-intro fixed top-0 left-0 w-full z-40 flex items-center justify-between gutter-x py-4 sm:py-5 bg-[#0a0a0a]/90 border-b border-white/5"
       >
+        {/* first-load entrance layers (useHeroAnimation): the bar unrolls
+            from the centre between two lit rollers, then flashes once */}
+        <span aria-hidden="true" className="nav-fx nav-roll" />
+        <span aria-hidden="true" className="nav-fx nav-roller nav-roller--l" />
+        <span aria-hidden="true" className="nav-fx nav-roller nav-roller--r" />
+        <span aria-hidden="true" className="nav-fx nav-flash" />
         <div className="flex items-center gap-5">
           <a
           href="#top"
@@ -33,28 +60,32 @@ export default function PortfolioNavigation({ lenisRef }: ScrollProps) {
               key={href}
               href={href}
               data-hover
+              aria-label={label}
+              onMouseEnter={scrambleLabel}
               onClick={(e) => { e.preventDefault(); lenisRef.current?.scrollTo(href, { offset: -72 }); }}
-              className="hidden sm:inline font-mono text-xs tracking-[0.3em] uppercase text-[#f5f0e8]/70 hover:text-[#00B4D8] transition-colors"
+              className="nav-link hidden sm:inline font-mono text-xs tracking-[0.3em] uppercase text-[#f5f0e8]/70 hover:text-[#00B4D8] transition-colors"
             >
-              {label}
+              <span className="nav-label">{label}</span>
             </a>
           ))}
           <a
             href="/resume"
             data-hover
             data-cursor="OPEN"
-            className="hidden sm:inline font-mono text-xs tracking-[0.3em] uppercase text-[#f5f0e8]/70 hover:text-[#00B4D8] transition-colors"
+            aria-label="Resume"
+            onMouseEnter={scrambleLabel}
+            className="nav-link hidden sm:inline font-mono text-xs tracking-[0.3em] uppercase text-[#f5f0e8]/70 hover:text-[#00B4D8] transition-colors"
           >
-            Resume
+            <span className="nav-label">Resume</span>
           </a>
           <a
             href="/figma"
             data-hover
             data-magnetic
             data-cursor="OPEN"
-            className="hidden sm:inline-block font-mono text-xs tracking-[0.3em] uppercase text-[#0a0a0a] bg-[#00B4D8] px-4 py-2 rounded-full hover:scale-105 transition-transform duration-200 shadow-[0_0_20px_rgba(0,180,216,0.25)]"
+            className="group hidden sm:inline-block font-mono text-xs tracking-[0.3em] uppercase text-[#0a0a0a] bg-[#00B4D8] px-4 py-2 rounded-full hover:scale-105 transition-transform duration-200 shadow-[0_0_20px_rgba(0,180,216,0.25)]"
           >
-            Figma
+            <span className="roll" data-text="Figma"><span className="roll-in">Figma</span></span>
           </a>
           {/* Phones: one Menu button instead of a squashed row of links */}
           <button

@@ -239,7 +239,7 @@ export default function Preloader({
         const on = beams.on * beams.reach;
         if (on > 0.01) {
           // emitters: a small plain dot each, no glow
-          ctx.fillStyle = `rgba(215, 247, 255, ${0.9 * on})`;
+          ctx.fillStyle = `rgba(20, 20, 20, ${0.9 * on})`;
           for (const e of emitters) {
             ctx.beginPath();
             ctx.arc(e.x, e.y, 1.8, 0, Math.PI * 2);
@@ -250,8 +250,8 @@ export default function Preloader({
             const tx = L.e.x + (L.x - L.e.x) * beams.reach;
             const ty = L.e.y + (L.y - L.e.y) * beams.reach;
             const beam = ctx.createLinearGradient(L.e.x, L.e.y, tx, ty);
-            beam.addColorStop(0, `rgba(160, 230, 255, ${0.05 * on})`);
-            beam.addColorStop(1, `rgba(200, 245, 255, ${0.45 * on})`);
+            beam.addColorStop(0, `rgba(20, 20, 20, ${0.05 * on})`);
+            beam.addColorStop(1, `rgba(0, 120, 145, ${0.55 * on})`);
             ctx.strokeStyle = beam;
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -262,8 +262,8 @@ export default function Preloader({
             // the tip
             const r = L.cutting ? 11 : 7;
             const glow = ctx.createRadialGradient(tx, ty, 0, tx, ty, r);
-            glow.addColorStop(0, `rgba(255, 255, 255, ${0.95 * on})`);
-            glow.addColorStop(0.3, `rgba(190, 240, 255, ${0.5 * on})`);
+            glow.addColorStop(0, `rgba(20, 20, 20, ${0.95 * on})`);
+            glow.addColorStop(0.3, `rgba(0, 180, 216, ${0.55 * on})`);
             glow.addColorStop(1, "rgba(0, 180, 216, 0)");
             ctx.fillStyle = glow;
             ctx.beginPath();
@@ -293,7 +293,7 @@ export default function Preloader({
         }
         ctx.lineWidth = 1;
         [0.85, 0.5, 0.2].forEach((a, i) => {
-          ctx.strokeStyle = `rgba(215, 247, 255, ${a})`;
+          ctx.strokeStyle = i ? `rgba(0, 150, 180, ${a})` : `rgba(20, 20, 20, ${a})`;
           ctx.stroke(bands[i]);
         });
         if (on <= 0.01 && !sparks.length && stagePos.k <= 0) {
@@ -309,6 +309,27 @@ export default function Preloader({
           engrave(i);
         });
         engraved = true;
+      };
+
+      // Paper's bottom edge (in % of the screen) rises past the top; a few
+      // rounded tongues hang below it so it reads as liquid, not a blind.
+      const lift = { k: 0 };
+      const tongues = [0.08, 0.21, 0.37, 0.5, 0.64, 0.79, 0.93].map((c, i) => ({
+        c, w: 0.035 + (i % 3) * 0.02, len: 14 + ((i * 7) % 5) * 6,
+      }));
+      const liftPaper = () => {
+        const pts: string[] = [];
+        for (let s = 48; s >= 0; s--) {
+          const x = s / 48;
+          let t = 0;
+          for (const g of tongues) {
+            const u = 1 - ((x - g.c) / g.w) ** 2;
+            if (u > 0) t = Math.max(t, g.len * Math.pow(u, 1.5));
+          }
+          const y = 100 - lift.k * 150 + t + 2.5 * Math.sin(x * 9 + lift.k * 4);
+          pts.push(`${(x * 100).toFixed(2)}% ${Math.min(100, y).toFixed(2)}%`);
+        }
+        bgRef.current!.style.clipPath = `polygon(0 0, 100% 0, ${pts.join(", ")})`;
       };
 
       const buildEnd = LOCK_S + (glyphs.length - 1) * STAGGER_S + CUT_S; // ~2.3s
@@ -328,9 +349,10 @@ export default function Preloader({
         .to(hintRef.current, { opacity: 0, duration: 0.2 }, buildEnd + 0.15)
         // ...and the page comes up around it, the real name already in place
         .add(reveal, buildEnd + 0.92)
-        .to(bgRef.current, { opacity: 0, duration: 0.6, ease: EASE.out }, buildEnd + 0.92)
+        // the paper lifts off like a liquid curtain, drips trailing behind
+        .to(lift, { k: 1, duration: 1.05, ease: "power2.inOut", onUpdate: liftPaper }, buildEnd + 0.92)
         .to({}, { duration: 0.01, onStart: () => { fieldState.intensity = 1; } }, buildEnd + 0.92)
-        .to(svg, { opacity: 0, duration: 0.5, ease: EASE.in }, buildEnd + 1.1)
+        .to(svg, { opacity: 0, duration: 0.45, ease: EASE.in }, buildEnd + 1.0)
         .set(root, { autoAlpha: 0 });
     };
 
@@ -361,13 +383,17 @@ export default function Preloader({
       role="status"
       aria-label="Loading"
     >
-      <div ref={bgRef} className="absolute inset-0 bg-[#050606]" />
+      <div
+        ref={bgRef}
+        className="absolute inset-0 bg-[#f1ece2]"
+        style={{ backgroundImage: "radial-gradient(rgba(20,20,20,0.07) 0.9px, transparent 1.2px)", backgroundSize: "7px 7px" }}
+      />
       <svg ref={svgRef} aria-hidden="true" className="absolute inset-0 h-full w-full" fill="none" />
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />
       <p
         ref={hintRef}
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-8 text-center font-mono text-xs uppercase tracking-[0.25em] text-[#f5f0e8]/40 opacity-0"
+        className="absolute inset-x-0 bottom-8 text-center font-mono text-xs uppercase tracking-[0.25em] text-[#141414]/50 opacity-0"
       >
         {typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches ? "Tap to skip" : "Press any key to skip"}
       </p>

@@ -7,7 +7,7 @@ export const HERO_TAGLINE = "Product & Growth Builder";
 // The intro under the name. [Bracketed] words are the bright ones.
 export const HERO_LEAD =
   "Founding Product & Growth Associate at [Talkeys], studying CS & Business Systems at [Thapar]. " +
-  "Looking for product and growth opportunities.";
+  "Looking for product and growth internships.";
 export const HERO_LEAD_WORDS = HERO_LEAD.split(" ").map((w) =>
   w.startsWith("[") ? { w: w.replace(/[[\]]/g, ""), em: true } : { w, em: false },
 );
@@ -15,7 +15,7 @@ export const HERO_LEAD_WORDS = HERO_LEAD.split(" ").map((w) =>
 export const HERO_PROOF = [
   { n: "8,000", s: "+", v: "users on Talkeys" },
   { n: "12,000", s: "+", v: "Helix signups" },
-  { n: "Top 1", s: "%", v: "Amazon ML School '25" },
+  { n: "Top 1", s: "%", v: "selected, Amazon ML School '25" },
 ];
 export const PM_QUESTIONS = [
   "How do I know I'm solving the right problem?",

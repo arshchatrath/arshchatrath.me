@@ -157,7 +157,7 @@ export default function Cursor() {
         gsap.to(fill, {
           width: text ? size : 0,
           height: text ? size : 0,
-          opacity: text ? 1 : 0,
+          autoAlpha: text ? 1 : 0,
           duration: text ? 0.7 : 0.6,
           ease: text ? "power2.out" : "power2.inOut",
           overwrite: "auto",
@@ -178,14 +178,14 @@ export default function Cursor() {
       onText = false;
       const size = magnet ? 46 : 26;
       gsap.to(ring, { width: size, height: size, borderColor: magnet ? "rgba(0,180,216,0.9)" : "rgba(0,180,216,0.45)", duration: 0.55, ease: "power3.out", overwrite: "auto" });
-      gsap.to(fill, { width: 0, height: 0, opacity: 0, duration: 0.6, ease: "power2.inOut", overwrite: "auto" });
+      gsap.to(fill, { width: 0, height: 0, autoAlpha: 0, duration: 0.6, ease: "power2.inOut", overwrite: "auto" });
     }, 120);
 
     const onLeave = () => {
       gsap.to([ring, dot], { opacity: 0, duration: 0.2 });
       onText = false;
       lastTextAt = -Infinity;
-      gsap.to(fill, { width: 0, height: 0, opacity: 0, duration: 0.3, overwrite: "auto" });
+      gsap.to(fill, { width: 0, height: 0, autoAlpha: 0, duration: 0.3, overwrite: "auto" });
     };
     const onEnter = () => {
       if (seen) {
@@ -342,6 +342,7 @@ export default function Cursor() {
           backgroundColor: "#f5f0e8",
           mixBlendMode: "difference",
           opacity: 0,
+          visibility: "hidden",
           willChange: "transform",
         }}
       />

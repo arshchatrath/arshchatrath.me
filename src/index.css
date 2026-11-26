@@ -29,7 +29,8 @@
   --ff-body: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
   --ff-mono: 'Fragment Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  /* Colour. Teal is building and thinking; gold appears only for wins. */
+  /* Colour. Teal is the one accent. Gold is reserved for a single moment:
+     the story's turn line (.story-click). Don't spread it. */
   --ink: #0a0a0a;
   --ink-raised: #121212;
   --line: rgba(245, 240, 232, 0.12);
@@ -202,6 +203,7 @@
    dashes in screen pixels and letters finished far too early). The glow is a
    wide faint stroke under the line, not a filter: a filter would be redrawn
    over the whole screen on every frame of the cut. */
-.pl-cut { stroke: rgba(196, 240, 255, 0.85); }
-.pl-glow { stroke: rgba(120, 215, 255, 0.16); stroke-linejoin: round; }
-.pl-hot { stroke: #fff; }
+/* the opening engraves ink into paper */
+.pl-cut { stroke: rgba(20, 20, 20, 0.9); }
+.pl-glow { stroke: rgba(0, 106, 128, 0.14); stroke-linejoin: round; }
+.pl-hot { stroke: #00b4d8; }

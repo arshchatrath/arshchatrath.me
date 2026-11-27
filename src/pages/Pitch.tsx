@@ -117,3 +117,15 @@ export function Paytm() {
     />
   );
 }
+
+export function Upstox() {
+  return (
+    <PitchPage
+      company="Upstox"
+      path="/upstox"
+      video="/arsh_upstox_pitch.mp4"
+      poster="/upstox-pitch-poster.jpg"
+      duration="1 min"
+    />
+  );
+}

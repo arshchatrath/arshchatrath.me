@@ -129,3 +129,15 @@ export function Upstox() {
     />
   );
 }
+
+export function YesMadam() {
+  return (
+    <PitchPage
+      company="YesMadam"
+      path="/yesmadam"
+      video="/arsh_yesmadam_pitch_roblox.mp4"
+      poster="/yesmadam-pitch-poster.jpg"
+      duration="1 min"
+    />
+  );
+}

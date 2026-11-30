@@ -4,7 +4,7 @@ import NotFound from "@/pages/not-found";
 import Portfolio from "@/pages/Portfolio";
 import Resume from "@/pages/Resume";
 import Figma from "@/pages/Figma";
-import { Sarvam, Paytm, Upstox } from "@/pages/Pitch";
+import { Sarvam, Paytm, Upstox, YesMadam } from "@/pages/Pitch";
 import Cursor from "@/components/Cursor";
 import RouteTransition from "@/components/RouteTransition";
 import Neko from "@/components/Neko";
@@ -41,6 +41,7 @@ function Router() {
       <Route path="/sarvam" component={Sarvam} />
       <Route path="/paytm" component={Paytm} />
       <Route path="/upstox" component={Upstox} />
+      <Route path="/yesmadam" component={YesMadam} />
       <Route path="/" component={isResumeHost ? Resume : Portfolio} />
       <Route component={NotFound} />
     </Switch>
@@ -49,7 +50,7 @@ function Router() {
 
 function AppContent() {
   const [location] = useLocation();
-  const isPitchPage = ["/sarvam", "/paytm", "/upstox"].includes(location);
+  const isPitchPage = ["/sarvam", "/paytm", "/upstox", "/yesmadam"].includes(location);
 
   return (
     <>

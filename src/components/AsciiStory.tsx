@@ -66,8 +66,11 @@ export default function AsciiStory({ first, second }: { first: ReactNode; second
     const frame = frameRef.current;
     if (!root || !frame) return;
     let was: boolean | null = null;
+    let disposed = false;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const decide = () => {
-      let fits = !prefersReducedMotion();
+      if (disposed) return;
+      let fits = !reduced.matches;
       if (fits) {
         root.classList.add("story--pinned");
         fits = [aRef.current, bRef.current].every((p) => !!p && p.scrollHeight <= frame.clientHeight + 1);
@@ -81,14 +84,22 @@ export default function AsciiStory({ first, second }: { first: ReactNode; second
     };
     decide();
     let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+    const touch = matchMedia("(pointer: coarse)");
     const onResize = () => {
-      if (window.innerWidth === lastW) return;
+      if (window.innerWidth === lastW && (touch.matches || lastH === window.innerHeight)) return;
       lastW = window.innerWidth;
+      lastH = window.innerHeight;
       decide();
     };
     window.addEventListener("resize", onResize);
+    reduced.addEventListener("change", decide);
     document.fonts?.ready.then(decide);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      disposed = true;
+      reduced.removeEventListener("change", decide);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,6 +116,7 @@ export default function AsciiStory({ first, second }: { first: ReactNode; second
     let wall: Wall | null = null;
     let progress = 0;
     let phraseText = "";
+    let firstVisible: boolean | undefined;
 
     const paint = (i: number, s: number) => {
       if (!wall) return;
@@ -124,8 +136,14 @@ export default function AsciiStory({ first, second }: { first: ReactNode; second
     const render = (p: number) => {
       progress = p;
       const before = p < PEAK;
-      a.style.opacity = before ? "1" : "0";
-      b.style.opacity = before ? "0" : "1";
+      if (firstVisible !== before) {
+        firstVisible = before;
+        // Opacity alone lets the second illustration steal the first one's taps.
+        a.style.opacity = before ? "1" : "0";
+        b.style.opacity = before ? "0" : "1";
+        a.style.pointerEvents = before ? "" : "none";
+        b.style.pointerEvents = before ? "none" : "";
+      }
 
       // "then it clicked": decodes letter by letter as it fades in
       const [i0, i1, o0, o1] = PHRASE;
@@ -256,6 +274,7 @@ export default function AsciiStory({ first, second }: { first: ReactNode; second
       gsap.ticker.remove(flicker);
       st.kill();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      a.style.pointerEvents = b.style.pointerEvents = "";
       a.style.opacity = "";
       b.style.opacity = "";
       click.style.opacity = "";

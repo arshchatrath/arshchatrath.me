@@ -1,3 +1,4 @@
+import SplashPhoto from "./SplashPhoto";
 import arshCrossedArm   from "@imgs/Arsh Crossed Arm.webp";
 import goldenTemple     from "@imgs/Amritsar golden temple.webp";
 import thaparUniversity from "@imgs/Thapar university patiala.webp";
@@ -10,7 +11,7 @@ export default function AboutSection() {
             Phones read it in order: intro, photo, lines, map. From tablet up
             the top row sits on the seam and the bottom row hangs from it, so
             each picture is close to the text under or over it. */}
-        <div className="grid md:grid-cols-2 gap-x-[var(--space-block)] gap-y-[clamp(1.25rem,2.5vw,1.75rem)] items-center">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-[var(--space-block)] gap-y-[clamp(1.25rem,2.5vw,1.75rem)] items-center">
           {/* Intro (top right) */}
           <div className="about-left opacity-0 md:col-start-2 md:row-start-1 md:self-end">
             <div className="reveal-wrap overflow-hidden">
@@ -34,7 +35,7 @@ export default function AboutSection() {
           {/* Photo (top left) */}
           <div className="about-right opacity-0 flex justify-center md:col-start-1 md:row-start-1 md:self-end">
             <div className="about-photo" style={{ transform: "rotate(-3deg)", filter: "drop-shadow(0 20px 50px rgba(0,180,216,0.12))" }}>
-              <img src={arshCrossedArm} width={528} height={660} alt="Arsh Chatrath, arms crossed" className="clip-reveal w-[min(18rem,72vw)] md:w-[min(26rem,40vw)] h-auto object-contain" loading="lazy" decoding="async" />
+              <SplashPhoto src={arshCrossedArm} width={528} height={660} alt="Arsh Chatrath, arms crossed" className="clip-reveal w-[min(18rem,72vw)] md:w-[min(26rem,40vw)] h-auto object-contain" loading="lazy" decoding="async" />
             </div>
           </div>
 
@@ -60,13 +61,13 @@ export default function AboutSection() {
             {/* Amritsar */}
             <div className="flex flex-col items-center gap-2 fade-up">
               <div className="ink-panel about-inset -rotate-[1.5deg]">
-                <img src={goldenTemple} width={318} height={188} alt="Golden Temple, Amritsar" className="w-[clamp(7.5rem,15vw,13rem)] h-auto object-contain" loading="lazy" decoding="async" />
+                <SplashPhoto src={goldenTemple} width={318} height={188} alt="Golden Temple, Amritsar" className="city-shot h-auto object-contain" loading="lazy" decoding="async" />
               </div>
               <span className="city-label font-mono text-xs tracking-widest uppercase text-[#f5f0e8]/80">Amritsar</span>
             </div>
 
             {/* Traveling dashed SVG arrow */}
-            <div className="flex-1 min-w-[3rem] self-center relative h-14 md:h-16">
+            <div className="flex-1 min-w-0 self-center relative h-14 md:h-16">
               <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 300 90" preserveAspectRatio="none">
                 <defs>
                   <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -91,7 +92,7 @@ export default function AboutSection() {
             {/* Thapar */}
             <div className="flex flex-col items-center gap-2 fade-up">
               <div className="ink-panel about-inset rotate-[1.2deg]">
-                <img src={thaparUniversity} width={368} height={222} alt="Thapar University, Patiala" className="w-[clamp(7.5rem,15vw,13rem)] h-auto object-contain" loading="lazy" decoding="async" />
+                <SplashPhoto src={thaparUniversity} width={368} height={222} alt="Thapar University, Patiala" className="city-shot h-auto object-contain" loading="lazy" decoding="async" />
               </div>
               <span className="city-label font-mono text-xs tracking-widest uppercase text-[#f5f0e8]/80">Patiala</span>
             </div>

@@ -10,7 +10,7 @@ export function usePortfolioScroll(progressRef: RefObject<HTMLDivElement | null>
   const lenisRef = useRef<Lenis | null>(null);
   // ── Lenis smooth scroll ───────────────────────────────────────────────────
   useEffect(() => {
-    const lenis = new Lenis({ lerp: 0.08, smoothWheel: !reduceMotion && deviceTier() === 2 });
+    const lenis = new Lenis({ lerp: reduceMotion ? 1 : 0.092, smoothWheel: !reduceMotion && window.matchMedia("(any-pointer: fine)").matches });
     lenisRef.current = lenis;
     // Lenis moves the page on its own clock. Without this line ScrollTrigger
     // only hears native scroll events, so scrubbed/pinned effects never track
@@ -24,7 +24,7 @@ export function usePortfolioScroll(progressRef: RefObject<HTMLDivElement | null>
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [reduceMotion]);
 
   // ── Scroll progress + the global order/velocity signal ────────────────────
   // uOrder is the spine of the whole site: 0 at the top, 1 at the bottom. The
@@ -54,12 +54,13 @@ export function usePortfolioScroll(progressRef: RefObject<HTMLDivElement | null>
       });
     }
 
+    const setProgress = progressRef.current ? gsap.quickSetter(progressRef.current, "scaleX") : null;
     const st = ScrollTrigger.create({
       trigger: document.documentElement,
       start: "top top",
       end: "bottom bottom",
       onUpdate: (self) => {
-        if (progressRef.current) gsap.set(progressRef.current, { scaleX: self.progress });
+        setProgress?.(self.progress);
         fieldState.order = self.progress;
         // Normalised, clamped scroll velocity — drives the field, the marquee
         // and the global skew.

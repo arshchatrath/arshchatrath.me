@@ -1,3 +1,4 @@
+import PortraitBreak from "@/components/portfolio/PortraitBreak";
 import { useEffect, useRef, useState } from "react";
 import { usePageMeta } from "@/lib/page-meta";
 import Preloader from "@/components/Preloader";
@@ -9,17 +10,19 @@ import WorkSection from "@/components/portfolio/WorkSection";
 import XFactorSection from "@/components/portfolio/XFactorSection";
 import FaqSection from "@/components/portfolio/FaqSection";
 import ContactSection from "@/components/portfolio/ContactSection";
+import CoverSequence from "@/components/portfolio/CoverSequence";
 import InkBreak from "@/components/portfolio/InkBreak";
 import ScrollRail from "@/components/portfolio/ScrollRail";
 import Doodles from "@/components/portfolio/Doodles";
 import { useHeroAnimation } from "@/components/portfolio/hooks/useHeroAnimation";
 import { useSectionAnimations } from "@/components/portfolio/hooks/useSectionAnimations";
 import { usePortfolioScroll } from "@/components/portfolio/hooks/usePortfolioScroll";
-import portfolioStyles from "@/components/portfolio/portfolio.css?inline";
+import "@/components/portfolio/portfolio.css";
 
 export default function Portfolio() {
   const containerRef  = useRef<HTMLDivElement>(null);
   const progressRef   = useRef<HTMLDivElement>(null);
+  const [replay, setReplay] = useState(false);
   const [intro, setIntro] = useState(false);
   // true when the laser opening has already put the name on screen
   const nameEngraved = useRef(false);
@@ -47,12 +50,13 @@ export default function Portfolio() {
   // stalls, every `.opacity-0` element would stay hidden forever — so force the
   // gate open after a beat no matter what.
   useEffect(() => {
+    if (loaderGone) return;
     const t = setTimeout(() => {
       setIntro(true);
       setLoaderGone(true);
     }, 9000);
     return () => clearTimeout(t);
-  }, []);
+  }, [loaderGone]);
   // Build the rest of the page once the loader has gone, in the browser's
   // next idle moment (with a ceiling, so a busy device still gets it soon).
   useEffect(() => {
@@ -72,6 +76,7 @@ export default function Portfolio() {
     <>
       {!loaderGone && (
         <Preloader
+          replay={replay}
           onReveal={(engraved) => {
             nameEngraved.current = engraved;
             setIntro(true);
@@ -87,52 +92,58 @@ export default function Portfolio() {
         {/* Scroll position: a draggable pill on the right edge (replaces the native bar) */}
         <ScrollRail lenisRef={lenisRef} />
 
+        <a href="#portfolio-main" className="portfolio-skip">Skip to main content</a>
         <PortfolioNavigation lenisRef={lenisRef} />
-        <HeroSection lenisRef={lenisRef} />
-        {/* The page alternates black and paper chapters; the ink breaks are
-            the liquid seams between them. */}
-        <InkBreak to="paper" seed={3} />
-        <div className="paper">
-          <Doodles tone="ink" items={[
-            { name: "sprig", top: "6%", left: "2%", size: 170, rotate: -8 },
-            { name: "plane", top: "3%", right: "6%", size: 190 },
-            { name: "sparkles", top: "62%", right: "3%", size: 140 },
-          ]} />
-          <AboutSection />
-        </div>
-        <InkBreak to="ink" seed={8} />
-        <div className="ink-chapter">
-          <Doodles tone="paper" items={[
-            { name: "moon", top: "4%", right: "4%", size: 150 },
-            { name: "sparkles", top: "20%", left: "2%", size: 150 },
-            { name: "sprig", top: "45%", right: "2%", size: 180, rotate: 10 },
-            { name: "plane", top: "68%", left: "3%", size: 200 },
-            { name: "compass", top: "88%", right: "5%", size: 170 },
-          ]} />
-          <StorySection />
-          <WorkSection lenisRef={lenisRef} />
-        </div>
-        <InkBreak to="paper" seed={11} />
-        <div className="paper">
-          <Doodles tone="ink" items={[
-            { name: "bulb", top: "3%", right: "3%", size: 150 },
-            { name: "compass", top: "38%", left: "1.5%", size: 180 },
-            { name: "cup", top: "66%", right: "4%", size: 150 },
-            { name: "moon", top: "88%", left: "5%", size: 120 },
-          ]} />
-          <XFactorSection />
-          <FaqSection />
-        </div>
-        <InkBreak to="ink" seed={27} />
-        <div className="ink-chapter">
-          <Doodles tone="paper" items={[
-            { name: "sparkles", top: "8%", left: "36%", size: 120 },
-            { name: "cup", top: "70%", left: "52%", size: 120, rotate: -6 },
-          ]} />
-          <ContactSection reduceMotion={reduceMotion} />
-        </div>
-        {/* Keep page-specific styles mounted only while this route is active. */}
-        <style>{portfolioStyles}</style>
+        <main id="portfolio-main" tabIndex={-1}>
+          <CoverSequence>
+            <HeroSection lenisRef={lenisRef} onReplay={() => {
+              if (!loaderGone || reduceMotion) return;
+              lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+              setReplay(true);
+              setIntro(false);
+              setLoaderGone(false);
+            }} />
+          </CoverSequence>
+          <div className="paper">
+            <Doodles tone="ink" items={[
+              { name: "sprig", top: "6%", left: "2%", size: 170, rotate: -8 },
+              { name: "plane", top: "3%", right: "6%", size: 190 },
+              { name: "sparkles", top: "62%", right: "3%", size: 140 },
+            ]} />
+            <AboutSection />
+          </div>
+          <InkBreak />
+          <div className="ink-chapter">
+            <Doodles tone="paper" items={[
+              { name: "moon", top: "4%", right: "4%", size: 150 },
+              { name: "sparkles", top: "20%", left: "2%", size: 150 },
+              { name: "sprig", top: "45%", right: "2%", size: 180, rotate: 10 },
+              { name: "plane", top: "68%", left: "3%", size: 200 },
+              { name: "compass", top: "88%", right: "5%", size: 170 },
+            ]} />
+            <StorySection />
+            <WorkSection lenisRef={lenisRef} />
+          </div>
+          <PortraitBreak />
+          <div className="paper">
+            <Doodles tone="ink" items={[
+              { name: "bulb", top: "3%", right: "3%", size: 150 },
+              { name: "compass", top: "38%", left: "1.5%", size: 180 },
+              { name: "cup", top: "66%", right: "4%", size: 150 },
+              { name: "moon", top: "88%", left: "5%", size: 120 },
+            ]} />
+            <XFactorSection />
+            <FaqSection />
+          </div>
+          <InkBreak reverse />
+          <div className="ink-chapter">
+            <Doodles tone="paper" items={[
+              { name: "sparkles", top: "8%", left: "36%", size: 120 },
+              { name: "cup", top: "70%", left: "52%", size: 120, rotate: -6 },
+            ]} />
+            <ContactSection reduceMotion={reduceMotion} />
+          </div>
+        </main>
       </div>
     </>
   );

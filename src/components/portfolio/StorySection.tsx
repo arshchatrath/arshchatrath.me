@@ -1,3 +1,4 @@
+import SplashPhoto from "./SplashPhoto";
 import AsciiStory from "@/components/AsciiStory";
 import monkeyThinking   from "@imgs/Monkey thinking.webp";
 import monkeyRealising  from "@imgs/Monkey realising.webp";
@@ -20,7 +21,7 @@ export default function StorySection() {
               </div>
 
               <div className="sg-art monkey-left opacity-0">
-                <img src={monkeyThinking} width={624} height={780} alt="" data-story-origin
+                <SplashPhoto src={monkeyThinking} width={624} height={780} alt="" data-story-origin
                   className="story-img" loading="lazy" decoding="async" />
               </div>
 
@@ -62,7 +63,7 @@ export default function StorySection() {
               </ul>
 
               <div className="sg-art monkey-right opacity-0">
-                <img src={monkeyRealising} width={624} height={780} alt="" data-story-origin
+                <SplashPhoto src={monkeyRealising} width={624} height={780} alt="" data-story-origin
                   className="story-img" loading="lazy" decoding="async" />
               </div>
             </div>

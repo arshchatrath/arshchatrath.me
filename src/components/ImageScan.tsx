@@ -19,7 +19,7 @@ import { prefersReducedMotion } from "@/lib/motion";
 
 const MIN_SIZE = 48; // ignore icons and tiny images
 
-type Active = { img: HTMLImageElement; overlay: HTMLDivElement; scan: gsap.core.Tween };
+type Active = { img: HTMLImageElement; color: HTMLElement | null; overlay: HTMLDivElement; scan: gsap.core.Tween };
 
 export default function ImageScan() {
   useEffect(() => {
@@ -65,14 +65,16 @@ export default function ImageScan() {
       o.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
       const t = `${((px - 0.5) * 8).toFixed(1)}px ${((py - 0.5) * 8).toFixed(1)}px`;
       img.style.translate = o.style.translate = t;
+      if (active?.color) active.color.style.translate = t;
     };
 
     const leave = () => {
       if (!active) return;
-      const { img, overlay, scan } = active;
+      const { img, color, overlay, scan } = active;
       active = null;
       scan.kill();
       img.style.scale = img.style.translate = "";
+      if (color) color.style.scale = color.style.translate = "";
       overlay.style.scale = overlay.style.translate = "";
       overlay.classList.remove("on");
       window.setTimeout(() => {
@@ -87,14 +89,17 @@ export default function ImageScan() {
       if (img.offsetWidth < MIN_SIZE || img.offsetHeight < MIN_SIZE || img.closest("[data-no-scan]")) return;
       leave();
       const overlay = overlayFor(img);
+      const color = img.parentElement?.querySelector<HTMLElement>(".splash-print") ?? null;
       img.classList.add("img-scan-host");
       // one frame later, so the transitions have a starting point
       requestAnimationFrame(() => {
+        if (active?.overlay !== overlay) return;
+        if (color) color.style.scale = "1.03";
         overlay.classList.add("on");
         img.style.scale = overlay.style.scale = "1.03";
       });
       const scan = gsap.fromTo(overlay, { "--scan": "-12%" }, { "--scan": "118%", duration: 0.9, ease: "power2.inOut" });
-      active = { img, overlay, scan };
+      active = { img, color, overlay, scan };
       lean(img, overlay, e);
     };
 

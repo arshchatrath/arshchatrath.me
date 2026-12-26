@@ -1,3 +1,7 @@
+import { scrollToSection } from "./scrollToSection";
+import { useState, useEffect, useRef } from "react";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { projectTop } from "./workLayout";
 import { CATEGORIES, PROJECTS } from "./content";
 import type { RefObject } from "react";
 import type Lenis from "lenis";
@@ -5,20 +9,32 @@ type ScrollProps = { lenisRef: RefObject<Lenis | null> };
 
 
 export default function WorkSection({ lenisRef }: ScrollProps) {
-  // Work: jump to the first card of a category. The cards stack with CSS
-  // sticky, so their on-screen position isn't where they sit in the page;
-  // add up the cards before it instead, and stop where it would stick.
-  const jumpToCategory = (cat: string) => {
-    const cards = [...document.querySelectorAll<HTMLElement>(".work-card")];
-    const i = cards.findIndex((c) => c.dataset.cat === cat);
-    const list = cards[0]?.parentElement;
-    if (i < 0 || !list) return;
-    const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
-    let y = list.getBoundingClientRect().top + window.scrollY;
-    for (let k = 0; k < i; k++) y += cards[k].offsetHeight + gap;
+  const [category, setCategory] = useState(0);
+  const indexRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Category panels and wrapping labels change the start of the entire deck.
+    const index = indexRef.current!;
+    let height = index.offsetHeight;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (height === index.offsetHeight) return;
+      height = index.offsetHeight;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    });
+    observer.observe(index);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, []);
+
+  const jumpToProject = (i: number, keyboard = false) => {
+    const cards = document.querySelectorAll<HTMLElement>(".work-card");
+    if (!cards[i]) return;
+    if (!keyboard) cards[i].focus({ preventScroll: true });
+    const y = projectTop(cards[i]);
     const cs = getComputedStyle(cards[i]);
-    const stick = cs.position === "sticky" ? parseFloat(cs.top) || 0 : 88;
-    if (lenisRef.current) lenisRef.current.scrollTo(y - stick, { duration: 1.2 });
+    const header = document.querySelector<HTMLElement>(".cover-nav");
+    const stick = cs.position === "sticky" ? parseFloat(cs.top) || 0 : (header?.offsetHeight ?? 72) + 12;
+    if (lenisRef.current) lenisRef.current.scrollTo(y - stick, { duration: 0.85, immediate: keyboard || window.matchMedia("(prefers-reduced-motion: reduce)").matches });
     else window.scrollTo({ top: y - stick, behavior: "smooth" });
   };
   return (
@@ -29,7 +45,7 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
         <div className="work-head max-w-7xl mx-auto w-full md:flex md:items-center md:gap-6">
           <div className="reveal-wrap overflow-hidden shrink-0">
             <h2 className="reveal-heading" style={{ fontFamily: "var(--ff-display)", fontWeight: 800, fontSize: "clamp(1.8rem, 4vw, 3.8rem)", letterSpacing: "-0.02em" }}>
-              PROOF, NOT JUST PROMISES
+              SELECTED WORK
             </h2>
           </div>
           <div aria-hidden="true" className="work-ticker mt-4 md:mt-0 min-w-0 md:flex-1 overflow-hidden border-y border-[#00B4D8]/20 bg-[#00B4D8]/[0.03] py-1.5 mx-[calc((100%-100vw)/2)] md:ml-0">
@@ -43,9 +59,29 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
           </div>
         </div>
 
+        <nav ref={indexRef} className="project-index max-w-7xl mx-auto" aria-label="Jump to a project">
+          {CATEGORIES.map((c, n) => (
+            <div key={c.name} className="project-group" data-open={category === n}>
+              <button type="button" aria-expanded={category === n} aria-controls={`project-group-${n}`}
+                onClick={() => setCategory(category === n ? -1 : n)}>
+                {c.name}<span aria-hidden="true">{category === n ? "−" : "+"}</span>
+                {category !== n && <small>{c.blurb}</small>}
+              </button>
+              <div id={`project-group-${n}`} hidden={category !== n}>
+                {PROJECTS.map((project, i) => project.category === c.name && (
+                  <button type="button" key={project.index} onClick={() => jumpToProject(i)}>
+                    {project.img && <img src={project.img} width={52} height={24} loading="lazy" alt="" />}
+                    {project.title}<span aria-hidden="true">↓</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+
         <div className="max-w-7xl mx-auto w-full mt-[var(--space-block)] grid lg:grid-cols-[190px_minmax(0,1fr)] gap-10">
           {/* Category rail — tracks which discipline you are reading */}
-          <aside className="hidden lg:block">
+          <nav aria-label="Project categories" className="hidden lg:block">
             <div className="sticky top-32 flex flex-col gap-7" style={{ fontFamily: "var(--ff-body)" }}>
               {CATEGORIES.map((c) => {
                 const count = PROJECTS.filter((x) => x.category === c.name).length;
@@ -55,7 +91,7 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
                     type="button"
                     data-hover
                     data-cursor="JUMP"
-                    onClick={() => jumpToCategory(c.name)}
+                    onClick={() => jumpToProject(PROJECTS.findIndex(p => p.category === c.name))}
                     className="cat-item block w-full cursor-pointer text-left"
                     data-cat={c.name}
                   >
@@ -73,44 +109,41 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
                 );
               })}
             </div>
-          </aside>
+          </nav>
 
           <div>
-          {/* Below desktop the rail is hidden: the same jumps as chips */}
-          <div className="work-chips lg:hidden mb-6 flex flex-wrap gap-2">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                onClick={() => jumpToCategory(c.name)}
-                className="rounded-full border border-white/15 px-3.5 py-2 font-mono text-xs uppercase tracking-[0.15em] text-[#f5f0e8]/80 transition-colors hover:border-[#00B4D8]/60 hover:text-[#00B4D8]"
-              >
-                {c.name} <span className="text-[#00B4D8]">{String(PROJECTS.filter((x) => x.category === c.name).length).padStart(2, "0")}</span>
-              </button>
-            ))}
-          </div>
           {/* The pile: each panel sticks a little lower than the last, so they
               stack into an ordered deck instead of scrolling past. */}
           <div className="flex flex-col gap-8">
             {PROJECTS.map((proj, i) => (
               <article
                 key={proj.index}
+                tabIndex={-1}
+                aria-label={proj.title}
+                onFocus={event => {
+                  // A previous sticky card can still own focus underneath the next.
+                  const target = event.target;
+                  if (target === event.currentTarget || !target.matches(":focus-visible")) return;
+                  const rect = target.getBoundingClientRect();
+                  const front = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+                  if (!target.contains(front)) jumpToProject(i, true);
+                }}
                 data-cat={proj.category}
                 className="work-card group opacity-0 relative md:sticky rounded-2xl border border-white/12 bg-[#0b0b0b] overflow-hidden shadow-[0_-8px_40px_-12px_rgba(0,0,0,0.9),0_30px_80px_-40px_rgba(0,0,0,1)]"
-                style={{ top: "calc(7.5rem + " + i * 10 + "px)" }}
+                style={{ "--project-top": (100 + i * 7) + "px" } as React.CSSProperties}
               >
-                {/* Media strip — banner art stays at its designed 120px */}
-                <div className="relative flex items-center justify-center overflow-hidden border-b border-white/8" style={{ height: 120, background: "#161616" }}>
+                {/* Match the banner to the available card width. */}
+                <div className="relative flex items-center justify-center overflow-hidden border-b border-white/8 bg-[#161616] min-h-[88px] md:min-h-[120px]">
                   {proj.img ? (
-                    <img src={proj.img} width={1000} height={194} alt={proj.title} className="w-full h-full object-contain transition-transform duration-700 ease-out group-hover:scale-[1.04]" loading="lazy" decoding="async" />
+                    <img src={proj.img} width={1000} height={194} alt="" className="w-full h-[88px] md:h-[120px] object-contain transition-transform duration-700 ease-out group-hover:scale-[1.04]" loading="lazy" decoding="async" />
                   ) : (
-                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-6 text-center">
+                    <div className="project-flow flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-6 text-center">
                       {proj.flow?.map((f) => (
                         <span
                           key={f}
                           className={
-                            "font-mono text-xs md:text-xs tracking-[0.25em] " +
-                            (f.startsWith("→") ? "text-[#00B4D8]" : "text-[#f5f0e8]/45")
+                            "font-mono text-[11px] md:text-xs tracking-[0.1em] md:tracking-[0.25em] " +
+                            (f.startsWith("→") ? "text-[#00B4D8]" : "text-[#f5f0e8]/70")
                           }
                         >
                           {f}
@@ -118,14 +151,14 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
                       ))}
                     </div>
                   )}
-                  <span className="absolute top-3 right-4 font-mono text-xs tracking-[0.25em] text-[#f5f0e8]/55">
-                    {proj.index} / 07
+                  <span className="project-number">
+                    {proj.index} / {String(PROJECTS.length).padStart(2, "0")}
                   </span>
                 </div>
 
                 <span className="block h-px w-full origin-left scale-x-0 bg-gradient-to-r from-[#00B4D8] via-[#00B4D8]/40 to-transparent transition-transform duration-500 ease-out group-hover:scale-x-100" />
 
-                <div className="p-6 md:p-8" style={{ fontFamily: "var(--ff-body)" }}>
+                <div className="p-4 sm:p-6 md:p-8" style={{ fontFamily: "var(--ff-body)" }}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="font-mono text-xs uppercase tracking-[0.28em] text-[#00B4D8]">
                       {proj.category}
@@ -165,34 +198,40 @@ export default function WorkSection({ lenisRef }: ScrollProps) {
                     {proj.title}
                   </h3>
 
-                  <div className="mt-6 grid gap-6 md:grid-cols-2">
-                    <dl className="flex flex-col gap-4">
+                  <div className="mt-4 grid gap-4 md:mt-6 md:gap-6 md:grid-cols-2">
+                    <dl className="flex flex-col gap-3 md:gap-4">
                       {[
                         ["Problem", proj.problem],
                         ["My Role", proj.role],
                         ["Approach", proj.approach],
                       ].map(([label, text]) => (
-                        <div key={label} className="work-cap border-l border-white/12 pl-4">
+                        <div key={label} className="work-cap border-l border-white/12 pl-3 md:pl-4">
                           <dt className="font-mono text-xs uppercase tracking-[0.2em] text-[#00B4D8]/85">{label}</dt>
-                          <dd className="mt-1 text-[13px] leading-relaxed text-[#f5f0e8]/85">{text}</dd>
+                          <dd className="mt-1 text-sm leading-normal md:leading-relaxed text-[#f5f0e8]/85">{text}</dd>
                         </div>
                       ))}
                     </dl>
 
-                    <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-3 md:gap-4">
                       <div className="work-cap work-result rounded-lg border border-[#00B4D8]/25 bg-[#00B4D8]/[0.07] px-4 py-3">
                         <span className="block font-mono text-xs uppercase tracking-[0.2em] text-[#00B4D8]">Result</span>
                         <p className="mt-1 text-[14px] font-semibold leading-relaxed text-[#f5f0e8]">{proj.result}</p>
                       </div>
-                      <div className="work-cap flex flex-wrap gap-2">
+                      <div className="work-cap flex flex-wrap gap-1.5 md:gap-2">
                         {proj.stack.map((t) => (
-                          <span key={t} className="rounded-full border border-white/12 px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-[#f5f0e8]/50">
+                          <span key={t} className="rounded-full border border-white/12 px-2 md:px-3 py-1 font-mono text-[11px] md:text-xs uppercase tracking-[0.06em] md:tracking-[0.15em] text-[#f5f0e8]/70">
                             {t}
                           </span>
                         ))}
                       </div>
                     </div>
                   </div>
+                </div>
+                <div className="project-step">
+                  <button type="button" disabled={!i} onClick={() => jumpToProject(i - 1)}>← Previous</button>
+                  {i + 1 < PROJECTS.length
+                    ? <button type="button" onClick={() => jumpToProject(i + 1)}>Next project →</button>
+                    : <button type="button" onClick={e => scrollToSection(lenisRef.current, "#work", e.detail === 0)}>All projects ↑</button>}
                 </div>
               </article>
             ))}

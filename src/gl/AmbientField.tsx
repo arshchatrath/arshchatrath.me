@@ -169,7 +169,7 @@ export default function AmbientField() {
     let intensity = 1;
 
     let raf = 0;
-    let running = true;
+    let running = false;
     const start = performance.now();
     let lastFrame = 0;
     const frameInterval = 1000 / (tier === 2 ? 30 : 20);
@@ -197,19 +197,31 @@ export default function AmbientField() {
 
       renderer.render({ scene: mesh });
     };
-    raf = requestAnimationFrame(frame);
-
-    // Don't burn GPU on a hidden tab.
+    // Pause the shader under opaque paper and in hidden tabs. A small
+    // lead-in gives the renderer time to warm up before the chapter enters.
+    const chapters = document.querySelectorAll(".ink-chapter");
+    const visible = new Set<Element>();
     const onVisibility = () => {
-      if (document.hidden) {
-        running = false;
-        cancelAnimationFrame(raf);
-      } else if (!running) {
-        running = true;
+      const next = !document.hidden && (!chapters.length || visible.size > 0);
+      if (next === running) return;
+      running = next;
+      if (running) {
+        lastFrame = 0;
         raf = requestAnimationFrame(frame);
+      } else {
+        cancelAnimationFrame(raf);
       }
     };
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      onVisibility();
+    }, { rootMargin: "240px 0px" });
+    chapters.forEach(el => observer.observe(el));
     document.addEventListener("visibilitychange", onVisibility);
+    onVisibility();
 
     const onPointer = (e: PointerEvent) => {
       fieldState.mouse[0] = e.clientX / window.innerWidth;
@@ -223,6 +235,7 @@ export default function AmbientField() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointer);
       document.removeEventListener("visibilitychange", onVisibility);
+      observer.disconnect();
       gl.canvas.remove();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };

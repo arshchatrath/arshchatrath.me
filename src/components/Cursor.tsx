@@ -101,7 +101,7 @@ export default function Cursor() {
     const setDotX = gsap.quickSetter(dot, "x", "px");
     const setDotY = gsap.quickSetter(dot, "y", "px");
 
-    const onMove = (e: PointerEvent) => {
+    const onMove = (e: Pick<PointerEvent, "clientX" | "clientY" | "target">) => {
       lastMotionAt = performance.now();
       mx = e.clientX;
       my = e.clientY;
@@ -145,7 +145,7 @@ export default function Cursor() {
           width: size,
           height: size,
           borderColor: brush ? "rgba(74,116,167,0)" : text ? "rgba(0,180,216,0)" : el ? "rgba(0,180,216,0.9)" : "rgba(0,180,216,0.45)",
-          backgroundColor: brush ? "rgba(9,31,70,0.44)" : cursorLabel ? "rgba(0,180,216,0.12)" : "rgba(0,180,216,0)",
+          backgroundColor: brush ? "rgba(9,31,70,0.16)" : cursorLabel ? "rgba(0,180,216,0.12)" : "rgba(0,180,216,0)",
           ...(brush ? {} : { borderRadius: "50%" }),
           filter: brush ? "blur(0.7px)" : "blur(0px)",
           boxShadow: brush ? "inset 0 0 16px rgba(24,60,105,0.22), 0 0 10px rgba(9,31,70,0.12)" : "inset 0 0 0 rgba(24,60,105,0), 0 0 0 rgba(9,31,70,0)",
@@ -286,6 +286,13 @@ export default function Cursor() {
       }
     };
 
+    // Scrolling can move the portrait away from a stationary pointer.
+    const refreshBrush = () => {
+      if (!onBrush) return;
+      const target = document.elementFromPoint(mx, my);
+      if (!target?.closest("[data-cursor-brush]")) onMove({ clientX: mx, clientY: my, target });
+    };
+    window.addEventListener("scroll", refreshBrush, { passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     document.addEventListener("pointerenter", onEnter);
@@ -302,6 +309,7 @@ export default function Cursor() {
 
     return () => {
       document.documentElement.classList.remove("has-custom-cursor");
+      window.removeEventListener("scroll", refreshBrush);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerout", onOut);
       document.removeEventListener("pointerleave", onLeave);

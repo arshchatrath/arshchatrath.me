@@ -1,26 +1,28 @@
+import { scrollToSection } from "./scrollToSection";
 import { Fragment } from "react";
 import BinaryRain from "@/components/BinaryRain";
-import HeroPortrait from "./HeroPortrait";
-import { HERO_NAME, HERO_TAGLINE, HERO_LEAD, HERO_LEAD_WORDS, HERO_PROOF } from "./content";
 import type { RefObject } from "react";
 import type Lenis from "lenis";
-type ScrollProps = { lenisRef: RefObject<Lenis | null> };
+import HeroPortrait from "./HeroPortrait";
+import { HERO_PROOF, HERO_TAGLINE, HERO_NAME, HERO_LEAD, HERO_LEAD_WORDS } from "./content";
 
-
-export default function HeroSection({ lenisRef }: ScrollProps) {
-
+function Orbit() {
   return (
-      <section className="hero-section relative min-h-[100svh] flex items-center gutter-x pt-[calc(var(--nav-h)+var(--space-stack))] pb-[var(--space-block)] overflow-hidden">
+    <svg className="cover-orbit" viewBox="0 0 600 600" aria-hidden="true">
+      <g transform="rotate(-26 300 300)" fill="none" stroke="currentColor">
+        <path className="orbit-line" pathLength="1" d="M44 377 A346 114 0 0 1 556 223 A346 114 0 0 1 44 377Z" />
+        <circle className="orbit-tip" cx="44" cy="377" r="6" fill="currentColor" />
+      </g>
+    </svg>
+  );
+}
+
+export default function HeroSection({ lenisRef, onReplay }: { lenisRef: RefObject<Lenis | null>; onReplay: () => void }) {
+  return (
+    <section id="top" className="hero-section cover relative" aria-labelledby="cover-title">
         <div className="absolute inset-0 pointer-events-none hero-glow-bg" />
         {/* Binary rain on the right, fading out towards the text (wide screens) */}
         <BinaryRain />
-
-        {/* Left rail: a scroll cue where a drop of ink keeps running down the
-            line, the same teal ink that breaks the chapters below. */}
-        <div aria-hidden="true" className="hero-rail">
-          <span className="hero-rail-text">Scroll · the story</span>
-          <span className="hero-rail-line"><span className="hero-rail-drop" /></span>
-        </div>
 
         {/* Water drop: a lens (set from the effect) laid on a flat grey map.
             Grey means "don't move"; sRGB keeps that grey the exact midpoint. */}
@@ -36,97 +38,61 @@ export default function HeroSection({ lenisRef }: ScrollProps) {
           </filter>
         </svg>
 
-        <div className="hero-inner relative w-full max-w-[1600px] mx-auto">
-          <p className="hero-kicker opacity-0 w-fit font-mono text-xs md:text-sm uppercase tracking-[0.3em] text-[#00B4D8]">
+      <div className="cover-stage cover-frame">
+        <div className="cover-copy">
+          <div className="hero-kicker-wrap">
+          <p className="cover-role hero-kicker">
             <span className="sr-only">{HERO_TAGLINE}</span>
             <span aria-hidden="true">
-              {HERO_TAGLINE.split("").map((c, i) => (
-                <span key={i} className="tag-char inline-block">{c === " " ? "\u00a0" : c}</span>
-              ))}
+              {Array.from(HERO_TAGLINE, (ch, i) => <span className="tag-char inline-block" key={i}>{ch === " " ? "\u00a0" : ch}</span>)}
             </span>
           </p>
-
-          {/* Sized in CSS from the width and the height (see .hero-inner). The
-              h1's aria-label carries the name; the letters are presentational. */}
-          <h1
-           
-            aria-label="Arsh Chatrath"
-            className="hero-name mt-3 w-fit whitespace-nowrap"
-            style={{ fontFamily: "var(--ff-display)", fontWeight: 800, lineHeight: 0.82, letterSpacing: "-0.02em" }}
-          >
-            <span aria-hidden="true" className="contents">
-              {HERO_NAME.split(" ").map((word, wi) => (
-                <Fragment key={word}>
-                  {wi > 0 && <span className="name-gap" />}
-                  <span className="name-line">
-                    {word.split("").map((ch, i) => (
-                      <span key={i} className="hero-char opacity-0 inline-block">{ch}</span>
-                    ))}
-                  </span>
-                </Fragment>
+          <button type="button" className="intro-replay" onClick={onReplay} aria-label="Replay intro" title="Replay intro">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 4v6h6M3.6 10a8.5 8.5 0 1 1 .8 6"/>
+            </svg>
+          </button>
+          </div>
+          <h1 id="cover-title" className="hero-name" aria-label="Arsh Chatrath">
+            <span aria-hidden="true">
+              {HERO_NAME.split(" ").map(word => (
+                <span key={word} className="name-line">
+                  {Array.from(word, (ch, i) => <span className="hero-char inline-block" key={i}>{ch}</span>)}
+                </span>
               ))}
             </span>
           </h1>
-
-          {/* The portrait anchors the hero. Visible
-              from the first frame (it is the page's largest element). */}
-          <div className="hero-stamp">
-            <HeroPortrait />
-
-          </div>
-
-          <div className="hero-copy">
-            <p
-             
-              className="hero-lead opacity-0 leading-snug text-[#f5f0e8] max-w-[36rem]"
-              style={{ fontFamily: "var(--ff-body)" }}
-            >
-              <span className="sr-only">{HERO_LEAD.replace(/[[\]]/g, "")}</span>
-              <span aria-hidden="true">
-                {HERO_LEAD_WORDS.map((t, i) => (
-                  <Fragment key={i}>
-                    <span className={t.em ? "lead-word em" : "lead-word"}>{t.w}</span>{" "}
-                  </Fragment>
-                ))}
-              </span>
-            </p>
-
-            {/* A scoreboard, not badges: big numbers in the headline face,
-                a hairline above, a plain label under each. */}
-            <ul className="hero-stats opacity-0 grid grid-cols-3 max-w-[38rem] border-t border-white/20">
-              {HERO_PROOF.map((p) => (
-                <li key={p.v} className="hero-stat pt-3 pr-2 [&+&]:border-l [&+&]:border-white/10 [&+&]:pl-3 md:[&+&]:pl-5">
-                  <span className="stat-num block overflow-hidden">
-                    <span className="block">
-                      <span className="stat-count">{p.n}</span><span className="text-[#00B4D8]">{p.s}</span>
-                    </span>
-                  </span>
-                  <span className="mt-1.5 block font-mono text-xs uppercase leading-snug tracking-[0.08em] text-[#f5f0e8]/60">{p.v}</span>
-                </li>
+          <p className="cover-bio hero-lead">
+            <span className="sr-only">{HERO_LEAD.replace(/[[\]]/g, "")}</span>
+            <span aria-hidden="true">
+              {HERO_LEAD_WORDS.map(({w,em},i) => (
+                <Fragment key={i}><span className={em ? "lead-word em" : "lead-word"}>{w}</span>{" "}</Fragment>
               ))}
-            </ul>
-
-            <div className="hero-cta opacity-0 flex flex-wrap items-center gap-x-7 gap-y-3" style={{ fontFamily: "var(--ff-body)" }}>
-              <a
-                href="#hire"
-                data-hover
-                data-magnetic
-                onClick={(e) => { e.preventDefault(); lenisRef.current?.scrollTo("#hire", { offset: -72 }); }}
-                className="hero-btn group inline-flex items-center gap-3 rounded-[3px] bg-[#00B4D8] px-5 py-3 text-base font-semibold text-[#0a0a0a]"
-              >
-                <span className="roll" data-text="Hire me"><span className="roll-in">Hire me</span></span>
-                <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+            </span>
+          </p>
+          <div className="hero-cta">
+            {["#work", "#hire"].map((href, i) => (
+              <a data-hover data-magnetic href={href} key={href} onClick={e => {
+                e.preventDefault();
+                scrollToSection(lenisRef.current, href, e.detail === 0);
+              }}>
+                {i ? "Get in touch" : "View work"} <span aria-hidden="true">{i ? "↗" : "↓"}</span>
               </a>
-              <a
-                href="/resume"
-                data-hover
-                className="text-base font-medium text-[#f5f0e8]/85 underline decoration-[#f5f0e8]/30 decoration-1 underline-offset-[7px] transition-colors hover:text-[#00B4D8] hover:decoration-[#00B4D8]"
-              >
-                Resume <span aria-hidden="true">↗</span>
-              </a>
-            </div>
+            ))}
           </div>
         </div>
-      </section>
+        <div className="cover-art hero-stamp">
+          <div className="cover-disc" />
+          <Orbit />
+          <HeroPortrait />
+        </div>
+      </div>
+      <div className="cover-results hero-stats">
+        <ul className="cover-frame grid-flow-dense">
+          {HERO_PROOF.map(({n,v}) => <li key={v}><b className="stat-num overflow-hidden"><span className="block"><span className="stat-count">{n}</span><span>+</span></span></b>{v}</li>)}
+          <li><a href="#about" onClick={e => {e.preventDefault(); scrollToSection(lenisRef.current, "#about", e.detail === 0);}}>Scroll to explore <span aria-hidden="true">↓</span></a></li>
+        </ul>
+      </div>
+    </section>
   );
 }

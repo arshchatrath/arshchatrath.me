@@ -53,8 +53,10 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
       const leadEls = gsap.utils.toArray<HTMLElement>(".lead-word");
       const leadFinal = leadEls.map((el) => el.textContent ?? "");
       const leadLen = leadFinal.reduce((n, w) => n + w.length, 0) || 1;
-      leadEls.forEach((el) => {
-        el.style.width = `${el.getBoundingClientRect().width}px`;
+      // Read the whole line before writing widths to avoid a layout per word.
+      const widths = leadEls.map(el => el.getBoundingClientRect().width);
+      leadEls.forEach((el,i) => {
+        el.style.width = `${widths[i]}px`;
         el.style.whiteSpace = "nowrap";
       });
       const decode = { t: 0 };
@@ -121,7 +123,7 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
       // never takes a half-counted number as its target
       const statCounts = gsap.utils.toArray<HTMLElement>(".stat-count");
       statCounts.forEach((el) => { el.dataset.final ??= el.textContent ?? ""; });
-      const countTweens: gsap.core.Tween[] = [];
+
 
       const heroTl = gsap.timeline({ defaults: { ease: EASE.out } });
       // The nav arrives like a scroll: rolled shut in the centre, it unrolls
@@ -130,6 +132,7 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
       // transform/opacity only, so it runs on the compositor and stays smooth
       // even while the page is still busy loading.
       const navEl = document.querySelector<HTMLElement>("nav[aria-label='Primary']");
+      navEl?.classList.add("nav-intro");
       const navAnims: Animation[] = [];
       let navTimer = 0;
       const navDone = () => {
@@ -141,10 +144,10 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
       // After the laser opening the loader's paper lifts from the bottom up
       // and only uncovers the nav strip at the very end, so wait for it;
       // without the opening, let the first busy frames of the load pass.
-      const navDelay = engraved ? 950 : 350;
+      const navDelay = engraved ? 490 : 120;
       const startNav = () => {
         if (!navEl) return;
-        const D = 1000, W = window.innerWidth;
+        const D = 840, W = window.innerWidth;
         const ease = "cubic-bezier(0.77, 0, 0.18, 1)";
         const fx = (s: string) => navEl.querySelector<HTMLElement>(s);
         const roll = fx(".nav-roll"), rl = fx(".nav-roller--l"), rr = fx(".nav-roller--r"), flash = fx(".nav-flash");
@@ -161,49 +164,88 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
           navAnims.push(el.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }],
             { duration: 420, delay: D * (0.2 + dist * 0.55), easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "both" }));
         });
-        if (flash) navAnims.push(flash.animate([{ opacity: 0 }, { opacity: 0.5, offset: 0.2 }, { opacity: 0 }], { duration: 650, delay: D - 60, easing: "ease-out", fill: "both" }));
+        if (flash) navAnims.push(flash.animate([{ opacity: 0 }, { opacity: 0.16, offset: 0.2 }, { opacity: 0 }], { duration: 650, delay: D - 60, easing: "ease-out", fill: "both" }));
         navTimer = window.setTimeout(navDone, D + 750);
       };
       if (navEl && typeof navEl.animate === "function") navTimer = window.setTimeout(startNav, navDelay);
       else navDone();
+      // The orbit draws from the same point where the bead comes to rest.
+      // Its pen, the annotated arrow and the stars share the entrance clock.
+      const orbit = document.querySelector<SVGPathElement>(".orbit-line")!;
+      const tip = document.querySelector<SVGCircleElement>(".orbit-tip")!;
+      const orbitLength = orbit.getTotalLength();
+      const pen = { draw: 0, scroll: 0 };
+      const positionTip = () => {
+        const point = orbit.getPointAtLength(((pen.draw + pen.scroll) % 1) * orbitLength);
+        tip.setAttribute("cx", String(point.x));
+        tip.setAttribute("cy", String(point.y));
+      };
+      const arrive = engraved ? 0.3 : 0;
+      const stamp = document.querySelector<HTMLElement>(".hero-stamp");
+      if (stamp?.dataset.earlyPortrait) {
+        delete stamp.dataset.earlyPortrait;
+        heroTl.set(".cover-orbit", { opacity: 1 }, 0);
+      } else {
+        heroTl.fromTo(".cover-disc", { scale: 0.18, yPercent: 25 },
+          { scale: 1, yPercent: 0, duration: 0.96, ease: "power4.out" }, arrive)
+        .fromTo(".hero-stamp", { yPercent: 9, opacity: 0 },
+          { yPercent: 0, opacity: 1, duration: 0.92, ease: EASE.out }, arrive);
+      }
+      heroTl.fromTo(tip, { opacity: 0 }, { opacity: 1, duration: 0.18 }, arrive + 0.12)
+        .set(orbit, { strokeDasharray: "1 1", strokeDashoffset: 1 }, 0)
+        .to(pen, { draw: 1, duration: 1.15, ease: "power2.inOut", onUpdate: () => {
+          orbit.style.strokeDashoffset = String(1 - pen.draw);
+          positionTip();
+        } }, arrive + 0.12)
+        .fromTo(".hero-reveal-hint", { y: 6, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.38, clearProps: "opacity,transform" }, arrive + 1.42);
       heroTl.fromTo(".hero-kicker", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: DUR.base }, 0);
       heroTl.set(heroChars, { yPercent: 0, opacity: 1 }, 0);
-      sliceName(heroTl, 0.05, engraved);
+      sliceName(heroTl, engraved ? 0.48 : 0.05, engraved);
       heroTl
-        // The portrait settles into place before the idle silhouettes begin.
-        .fromTo(".hero-stamp", { scale: 0.96, y: 24 }, { scale: 1, y: 0, duration: 1.1, ease: EASE.out }, 0.3)
         .fromTo(".hero-lead", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: DUR.base }, 0.45)
-        .to(decode, { t: 1, duration: 1.3, ease: "none", onUpdate: decodeStep, onComplete: settleLead }, 0.45)
+        .to(decode, { t: 1, duration: 0.94, ease: "none", onUpdate: decodeStep, onComplete: settleLead }, 0.45)
         // the numbers rise out of their rule, like the letters of the name
         .fromTo(".hero-stats", { opacity: 0 }, { opacity: 1, duration: DUR.fast }, 0.55)
         .fromTo(".stat-num > span", { yPercent: 105 }, { yPercent: 0, duration: DUR.base, stagger: STAGGER.loose }, 0.55)
-        // and count up from zero as they rise ("8,000" → 8000, "Top 1" → 1)
-        .add(() => {
-          statCounts.forEach((el, i) => {
-            const final = el.dataset.final!;
-            const m = final.match(/^(\D*)([\d,]+)$/);
-            if (!m) return;
-            const target = Number(m[2].replace(/,/g, ""));
-            const n = { v: 0 };
-            countTweens[i] = gsap.to(n, {
-              v: target, duration: 1.4, delay: i * 0.12, ease: "power2.out",
-              onUpdate: () => { el.textContent = m[1] + Math.round(n.v).toLocaleString("en-US"); },
-              onComplete: () => { el.textContent = final; },
-            });
-          });
-        }, 0.55)
         .fromTo(".hero-cta", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: DUR.base }, 0.7)
-        .add(cacheHeroCenters)
+        .call(cacheHeroCenters, [], 1.52)
         // one breath through the letters, so the name reads as alive before
         // anyone touches it (and on phones, where nobody can hover)
         .to(heroState, { breath: 1, duration: 0.45, ease: EASE.ambient, yoyo: true, repeat: 1, stagger: 0.05 }, 1.1);
 
+      // Count on the same clock as the reveal. A delayed tween would otherwise
+      // flash the final figure for a frame before the first update.
+      statCounts.forEach((el, i) => {
+        const final = el.dataset.final!;
+        const parts = final.match(/^(\D*)([\d,]+(?:\.\d+)?)(.*)$/);
+        if (!parts) return;
+        const [, prefix, digits, suffix] = parts;
+        const format = new Intl.NumberFormat("en-US", { maximumFractionDigits: digits.includes(".") ? 1 : 0 });
+        const count = { value: 0 };
+        const render = () => {
+          const text = prefix + format.format(count.value) + suffix;
+          if (el.textContent !== text) el.textContent = text;
+        };
+        render();
+        heroTl.to(count, {
+          value: Number(digits.replace(/,/g, "")), duration: 1.15, ease: "power2.out",
+          onUpdate: render, onComplete: () => { el.textContent = final; },
+        }, 0.55 + i * STAGGER.loose);
+      });
+
       const finePointer = window.matchMedia("(pointer: fine)").matches;
+      let hasPointer = false;
       let hx = -1e5;
       let hy = -1e5;
       const onHeroPointer = (e: PointerEvent) => {
         hx = e.clientX + scrollX;
         hy = e.clientY + scrollY;
+        if (!hasPointer) {
+          lx = prevX = hx;
+          ly = prevY = hy;
+          hasPointer = true;
+        }
       };
       if (finePointer) window.addEventListener("pointermove", onHeroPointer, { passive: true });
 
@@ -252,10 +294,14 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
 
       let heroThin = 0; // 0 at the top of the page, 1 once the hero has left
       const heroST = ScrollTrigger.create({
-        trigger: ".hero-section",
+        trigger: ".cover-sequence",
         start: "top top",
-        end: "bottom top",
-        onUpdate: (self) => { heroThin = self.progress; },
+        end: "bottom bottom",
+        onUpdate: (self) => {
+          heroThin = self.progress;
+          pen.scroll = heroThin * 0.36;
+          positionTip();
+        },
       });
 
       const heroTick = () => {
@@ -337,11 +383,14 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
       };
       if (finePointer) gsap.ticker.add(liquidTick);
 
-      const onHeroResize = () => { gsap.delayedCall(0.2, cacheHeroCenters); };
+      const remeasure = gsap.delayedCall(0.2, cacheHeroCenters).pause();
+      const onHeroResize = () => { remeasure.restart(true); };
       window.addEventListener("resize", onHeroResize);
       const heroCleanup = () => {
         window.removeEventListener("pointermove", onHeroPointer);
         window.removeEventListener("resize", onHeroResize);
+        remeasure.kill();
+        heroChars.forEach(el => el.style.removeProperty("font-variation-settings"));
         gsap.ticker.remove(heroTick);
         gsap.ticker.remove(liquidTick);
         gsap.ticker.remove(leadTick);
@@ -356,7 +405,6 @@ export function useHeroAnimation(intro: boolean, nameEngraved: RefObject<boolean
         // or a stat frozen mid-count
         nameEl?.querySelectorAll(".name-strip").forEach((s) => s.remove());
         nameEl?.querySelector<HTMLElement>(":scope > span")?.style.removeProperty("visibility");
-        countTweens.forEach((t) => t?.kill());
         statCounts.forEach((el) => { el.textContent = el.dataset.final ?? el.textContent; });
       };
     return heroCleanup;

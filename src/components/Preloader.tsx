@@ -27,18 +27,20 @@ import { NAME_GLYPHS, NAME_UPM } from "./nameGlyphs";
  *  - the sequence runs once per mount; callbacks are read through a ref
  */
 
-const LOCK_S = 0.35; // beams reach down to the letters
-const CUT_S = 1.6; // how long each laser takes round its letter
-const STAGGER_S = 0.035; // lasers start one after another, left to right
+const LOCK_S = 0.3; // beams reach down to the letters
+const CUT_S = 1.48; // how long each laser takes round its letter
+const STAGGER_S = 0.032; // lasers start one after another, left to right
 const HOT_UNITS = 150; // glowing stretch behind each tip, font units
 
 export default function Preloader({
   onReveal,
   onDone,
+  replay = false,
 }: {
   /** `engraved`: the name is already on screen, so the hero shouldn't animate it in again */
   onReveal: (engraved: boolean) => void;
   onDone: () => void;
+  replay?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
@@ -88,12 +90,13 @@ export default function Preloader({
     } catch {
       /* storage blocked: just play it */
     }
-    if (prefersReducedMotion() || seen) {
+    if (prefersReducedMotion() || (seen && !replay)) {
       gsap.set(root, { autoAlpha: 0 });
       release();
       return;
     }
 
+    fieldState.introDone = false;
     fieldState.intensity = 0.25;
     let disposed = false;
     let tl: gsap.core.Timeline | null = null;
@@ -101,7 +104,11 @@ export default function Preloader({
     const made: Element[] = [];
 
     // Fast-forward on any sign of impatience.
-    const hurry = () => tl?.timeScale(6);
+    let skipRequested = false;
+    const hurry = () => {
+      skipRequested = true;
+      tl?.timeScale(6);
+    };
     const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
     events.forEach((e) => window.addEventListener(e, hurry, { passive: true }));
 
@@ -115,6 +122,14 @@ export default function Preloader({
 
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      // On tall phones, engrave the upper half of the poster while the
+      // portrait develops below it. Replay retains the full-screen cut.
+      const stamp = document.querySelector<HTMLElement>(".hero-stamp");
+      const split = !replay && vw <= 1050 && vh >= vw && !!stamp;
+      const edge = split
+        ? stamp.getBoundingClientRect().top - stamp.offsetHeight * .11 - vh * .034
+        : vh;
+      const centerY = edge / 2;
       svg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(vw * dpr);
@@ -124,38 +139,37 @@ export default function Preloader({
       // ── Build the outlines on the real letters' final positions ────────────
       // Each letter's box's left edge is its glyph origin; a zero-size probe
       // on the line gives the exact baseline.
+      const probes = new Map<Element, HTMLSpanElement>();
+      chars.forEach(({ parentElement: line }) => {
+        if (!line || probes.has(line)) return;
+        const probe = document.createElement("span");
+        probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+        line.appendChild(probe);
+        probes.set(line, probe);
+      });
+      // Read all letter boxes together before adding any SVG paths.
       const scale = parseFloat(getComputedStyle(chars[0]).fontSize) / NAME_UPM;
+      const boxes = chars.map(el => el.getBoundingClientRect());
       const baselines = new Map<Element, number>();
-      const baselineOf = (line: Element) => {
-        let y = baselines.get(line);
-        if (y === undefined) {
-          const probe = document.createElement("span");
-          probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
-          line.appendChild(probe);
-          y = probe.getBoundingClientRect().top;
-          probe.remove();
-          baselines.set(line, y);
-        }
-        return y;
-      };
+      probes.forEach((probe, line) => baselines.set(line, probe.getBoundingClientRect().top));
+      probes.forEach(probe => probe.remove());
 
       const NS = "http://www.w3.org/2000/svg";
       const stage = document.createElementNS(NS, "g"); // moves the whole name
-      svg.appendChild(stage);
       made.push(stage);
       type Glyph = { cut: SVGPathElement; glow: SVGPathElement; hot: SVGPathElement; len: number; x: number; y: number };
       const glyphs: Glyph[] = [];
       const box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
-      chars.forEach((el) => {
+      chars.forEach((el, i) => {
         const d = NAME_GLYPHS[el.textContent ?? ""];
         if (!d || !el.parentElement) return;
-        const rect = el.getBoundingClientRect();
+        const rect = boxes[i];
         box.l = Math.min(box.l, rect.left);
         box.t = Math.min(box.t, rect.top);
         box.r = Math.max(box.r, rect.right);
         box.b = Math.max(box.b, rect.bottom);
         const x = rect.left;
-        const y = baselineOf(el.parentElement);
+        const y = baselines.get(el.parentElement)!;
         const g = document.createElementNS(NS, "g");
         g.setAttribute("transform", `translate(${x} ${y}) scale(${scale} ${-scale})`);
         const cut = document.createElementNS(NS, "path");
@@ -171,12 +185,15 @@ export default function Preloader({
         hot.setAttribute("stroke-width", `${2.2 / scale}`);
         g.append(glow, cut, hot);
         stage.appendChild(g);
-        const len = cut.getTotalLength();
+        glyphs.push({ cut, glow, hot, len: 0, x, y });
+      });
+      svg.appendChild(stage);
+      glyphs.forEach(g => { g.len = g.cut.getTotalLength(); });
+      glyphs.forEach(({ cut, glow, hot, len }) => {
         cut.style.strokeDasharray = glow.style.strokeDasharray = `${len}`;
         cut.style.strokeDashoffset = glow.style.strokeDashoffset = `${len}`;
         hot.style.strokeDasharray = `${HOT_UNITS} ${len + HOT_UNITS}`;
         hot.style.strokeDashoffset = `${HOT_UNITS}`;
-        glyphs.push({ cut, glow, hot, len, x, y });
       });
 
       // ── The stage: centred (and a touch larger) while it's cut ─────────────
@@ -188,14 +205,14 @@ export default function Preloader({
       const toScreen = (x: number, y: number) => {
         const k = stagePos.k;
         const s = 1 + (big - 1) * k;
-        return { x: cx + (vw / 2 - cx) * k + (x - cx) * s, y: cy + (vh / 2 - cy) * k + (y - cy) * s };
+        return { x: cx + (vw / 2 - cx) * k + (x - cx) * s, y: cy + (centerY - cy) * k + (y - cy) * s };
       };
       const placeStage = () => {
         const k = stagePos.k;
         const s = 1 + (big - 1) * k;
         stage.setAttribute(
           "transform",
-          `translate(${cx + (vw / 2 - cx) * k} ${cy + (vh / 2 - cy) * k}) scale(${s}) translate(${-cx} ${-cy})`,
+          `translate(${cx + (vw / 2 - cx) * k} ${cy + (centerY - cy) * k}) scale(${s}) translate(${-cx} ${-cy})`,
         );
       };
       placeStage();
@@ -233,7 +250,12 @@ export default function Preloader({
         }
       };
 
-      const draw = () => {
+      // Velocities are expressed per 60 Hz frame. Integrate elapsed time so
+      // particles follow the same arc on both 60 Hz and high refresh displays.
+      let lastDraw = performance.now();
+      const draw = (now: number) => {
+        const dt = Math.max(0, Math.min(3, (now - lastDraw) * 0.06));
+        lastDraw = now;
         raf = requestAnimationFrame(draw);
         ctx.clearRect(0, 0, vw, vh);
         const on = beams.on * beams.reach;
@@ -269,7 +291,7 @@ export default function Preloader({
             ctx.beginPath();
             ctx.arc(tx, ty, r, 0, Math.PI * 2);
             ctx.fill();
-            if (L.cutting && Math.random() < 0.7) {
+            if (L.cutting && Math.random() < Math.min(1, 0.7 * dt)) {
               sparks.push({ x: tx, y: ty, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 2.8 - 0.3, life: 0, max: 12 + Math.random() * 16 });
             }
           }
@@ -279,14 +301,14 @@ export default function Preloader({
         const bands: Path2D[] = [new Path2D(), new Path2D(), new Path2D()];
         for (let s = sparks.length - 1; s >= 0; s--) {
           const k = sparks[s];
-          k.life += 1;
+          k.life += dt;
           if (k.life > k.max) {
             sparks.splice(s, 1);
             continue;
           }
-          k.vy += 0.2;
-          k.x += k.vx;
-          k.y += k.vy;
+          k.x += k.vx * dt;
+          k.y += k.vy * dt + 0.1 * dt * dt;
+          k.vy += 0.2 * dt;
           const band = bands[Math.min(2, Math.floor((k.life / k.max) * 3))];
           band.moveTo(k.x, k.y);
           band.lineTo(k.x - k.vx * 1.5, k.y - k.vy * 1.5);
@@ -296,7 +318,7 @@ export default function Preloader({
           ctx.strokeStyle = i ? `rgba(0, 150, 180, ${a})` : `rgba(20, 20, 20, ${a})`;
           ctx.stroke(bands[i]);
         });
-        if (on <= 0.01 && !sparks.length && stagePos.k <= 0) {
+        if (beams.on <= 0.01 && !sparks.length) {
           cancelAnimationFrame(raf);
           raf = 0;
         }
@@ -326,14 +348,30 @@ export default function Preloader({
             const u = 1 - ((x - g.c) / g.w) ** 2;
             if (u > 0) t = Math.max(t, g.len * Math.pow(u, 1.5));
           }
-          const y = 100 - lift.k * 150 + t + 2.5 * Math.sin(x * 9 + lift.k * 4);
+          const y = split
+            ? edge / vh * 100 - lift.k * 110 + 2.8 * Math.sin(x * 5 + lift.k * 3) + t * lift.k
+            : 100 - lift.k * 150 + t + 2.5 * Math.sin(x * 9 + lift.k * 4);
           pts.push(`${(x * 100).toFixed(2)}% ${Math.min(100, y).toFixed(2)}%`);
         }
         bgRef.current!.style.clipPath = `polygon(0 0, 100% 0, ${pts.join(", ")})`;
       };
 
-      const buildEnd = LOCK_S + (glyphs.length - 1) * STAGGER_S + CUT_S; // ~2.3s
+      const buildEnd = LOCK_S + (glyphs.length - 1) * STAGGER_S + CUT_S;
       tl = gsap.timeline({ onComplete: release });
+      // Keep the full engraving on replay. On the first visit, pace it
+      // to hand over to the interactive cover in under three seconds.
+      const rate = matchMedia("(pointer: coarse)").matches ? 1.58 : 1.43;
+      tl.timeScale(skipRequested ? 6 : replay ? 1 : rate);
+      if (split) {
+        liftPaper();
+        stamp.dataset.earlyPortrait = "true";
+        if (hintRef.current) hintRef.current.style.color = "#ddd";
+        tl.fromTo(stamp, { opacity: 0, yPercent: 10 }, {
+          opacity: 1, yPercent: 0, duration: 1.3, ease: "power3.out",
+        }, 0);
+        tl.fromTo(".cover-disc", { scale: .45 }, { scale: 1, duration: 1.25, ease: "power3.out" }, 0);
+        tl.set(".cover-orbit, .hero-reveal-hint", { opacity: 0 }, 0);
+      }
       // 1. emitters light and the beams reach down onto the letters
       tl.to(beams, { reach: 1, duration: LOCK_S, ease: "power2.out" }, 0);
       // 2. every letter has its own laser, working slowly round its outline
@@ -345,13 +383,13 @@ export default function Preloader({
         // 3. the beams fade out...
         .to(beams, { on: 0, duration: 0.3, ease: EASE.in }, buildEnd)
         // 4. ...the name glides from the centre to its place in the hero...
-        .to(stagePos, { k: 0, duration: 0.85, ease: EASE.inOut, onUpdate: placeStage }, buildEnd + 0.15)
+        .to(stagePos, { k: 0, duration: 0.81, ease: "power3.inOut", onUpdate: placeStage }, buildEnd + 0.15)
         .to(hintRef.current, { opacity: 0, duration: 0.2 }, buildEnd + 0.15)
         // ...and the page comes up around it, the real name already in place
-        .add(reveal, buildEnd + 0.92)
+        .add(reveal, buildEnd + 0.96)
         // the paper lifts off like a liquid curtain, drips trailing behind
-        .to(lift, { k: 1, duration: 1.05, ease: "power2.inOut", onUpdate: liftPaper }, buildEnd + 0.92)
-        .to({}, { duration: 0.01, onStart: () => { fieldState.intensity = 1; } }, buildEnd + 0.92)
+        .to(lift, { k: 1, duration: 1.05, ease: "power2.inOut", onUpdate: liftPaper }, buildEnd + 0.96)
+        .to({}, { duration: 0.01, onStart: () => { fieldState.intensity = 1; } }, buildEnd + 0.96)
         .to(svg, { opacity: 0, duration: 0.45, ease: EASE.in }, buildEnd + 1.0)
         .set(root, { autoAlpha: 0 });
     };
@@ -368,6 +406,8 @@ export default function Preloader({
 
     return () => {
       disposed = true;
+      fieldState.introDone = true;
+      fieldState.intensity = 1;
       tl?.kill();
       cancelAnimationFrame(raf);
       events.forEach((e) => window.removeEventListener(e, hurry));

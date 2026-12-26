@@ -1,17 +1,33 @@
+import { useEffect, useRef, useState } from "react";
+import SplashPhoto from "./SplashPhoto";
 // Each circle is a hand-inked watercolour disc painted with p5.brush and
 // baked to a transparent image (public/img/venn-ink-*.webp). The PNG's circle
 // (r 330 of 800 px) maps to the diagram's r 118, so it spans 286 units.
 const INK = 286;
 const CIRCLES = [
-  { n: 1, cx: 155, cy: 150, skill: "TECHNICAL" },
-  { n: 2, cx: 265, cy: 150, skill: "PRODUCT" },
-  { n: 3, cx: 210, cy: 238, skill: "LEADERSHIP" },
+  { n: 1, cx: 155, cy: 150 },
+  { n: 2, cx: 265, cy: 150 },
+  { n: 3, cx: 210, cy: 238 },
 ];
 
 export default function XFactorSection() {
+  const section = useRef<HTMLElement>(null);
+  const [loadInk, setLoadInk] = useState(false);
+
+  // SVG <image> has no native lazy loading. Leave the geometry in place
+  // for ScrollTrigger, and fetch the washes as the reader approaches.
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setLoadInk(true);
+      observer.disconnect();
+    }, { rootMargin: "1800px 0px" });
+    observer.observe(section.current!);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-      <section id="xfactor" className="venn-section section-pad overflow-hidden">
+      <section ref={section} id="xfactor" className="venn-section section-pad overflow-hidden">
         <div className="xf-grid max-w-7xl mx-auto">
 
           <div className="xf-head">
@@ -28,14 +44,13 @@ export default function XFactorSection() {
 
             {/* Venn diagram, under the header */}
             <div className="xf-venn flex justify-center items-center">
-              <svg viewBox="0 0 420 400" className="venn-svg w-full max-w-md" style={{ overflow: "visible" }}>
-                {CIRCLES.map(({ n, cx, cy, skill }) => (
+              <svg viewBox="0 0 420 400" className="venn-svg w-full max-w-md" role="img" aria-label="My work combines technical skills, product thinking and leadership." style={{ overflow: "visible" }}>
+                {CIRCLES.map(({ n, cx, cy }) => (
                   <g key={n} className={`venn-g venn-g${n}`}>
                     <image
                       className={`venn-c${n} venn-ink`}
-                      href={`/img/venn-ink-${n}.webp`}
+                      href={loadInk ? `/img/venn-ink-${n}.webp` : undefined}
                       x={cx - INK / 2} y={cy - INK / 2} width={INK} height={INK}
-                      aria-label={skill}
                     />
                   </g>
                 ))}
@@ -83,8 +98,8 @@ export default function XFactorSection() {
               <div className="xf-photo relative">
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(18rem,120%)] aspect-square rounded-full pointer-events-none"
                   style={{ background: "radial-gradient(circle, rgba(0,180,216,0.10) 0%, transparent 70%)" }} />
-                <img
-                  src="/img/venn-halftone.png" width={1024} height={1536}
+                <SplashPhoto
+                  src="/img/venn-halftone.webp" width={1024} height={1536}
                   alt="Arsh Chatrath"
                   className="clip-reveal w-full h-auto object-contain relative z-10 venn-photo"
                   loading="lazy"

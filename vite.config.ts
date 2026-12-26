@@ -21,6 +21,13 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/node_modules/gsap/") || id.includes("/node_modules/lenis/")) return "motion";
+        },
+      },
+    },
   },
   server: {
     port,

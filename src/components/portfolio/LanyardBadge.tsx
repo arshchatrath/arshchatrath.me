@@ -118,8 +118,8 @@ export default function LanyardBadge({ reduceMotion }: { reduceMotion: boolean }
           <p className="lanyard-name">{HERO_NAME}</p>
           <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#0a0a0a]/65">{HERO_TAGLINE}</p>
           <dl className="mt-3 flex flex-col gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em]">
-            <div className="flex justify-between gap-2"><dt className="text-[#0a0a0a]/50">Base</dt><dd>Patiala</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-[#0a0a0a]/50">Open to</dt><dd>Internships</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-[#0a0a0a]/70">Base</dt><dd>Patiala</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-[#0a0a0a]/70">Open to</dt><dd>Internships</dd></div>
           </dl>
           <a
             href="mailto:achatrath_be23@thapar.edu"

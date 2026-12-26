@@ -1,3 +1,4 @@
+import SplashPhoto from "./SplashPhoto";
 import AnimatedGradientBackground from "@/components/ui/animated-gradient-background";
 import arshAudience     from "@imgs/Arsh with mic in audience.webp";
 import arshThumbsUp     from "@imgs/Arsh thumbs up.webp";
@@ -39,7 +40,7 @@ export default function ContactSection({ reduceMotion }: { reduceMotion: boolean
               tilted towards each other; from tablet up they flank it. */}
           {/* Wide screens: both photos pile up on the left, the badge hangs on the right. */}
           <div className="parallax-left flex justify-end lg:justify-start select-none h-[clamp(9rem,44vw,12rem)] md:h-[300px] lg:h-[280px] pointer-events-none col-start-1 row-start-1 -rotate-3 md:rotate-0 lg:-rotate-3 lg:-translate-y-[12%]">
-            <img src={arshThumbsUp} width={496} height={620} alt="" aria-hidden="true" className="h-full w-auto object-contain" loading="lazy" decoding="async" />
+            <SplashPhoto src={arshThumbsUp} width={496} height={620} alt="" aria-hidden="true" className="h-full w-auto object-contain" loading="lazy" decoding="async" />
           </div>
 
           {/* CENTER — content */}
@@ -89,7 +90,7 @@ export default function ContactSection({ reduceMotion }: { reduceMotion: boolean
 
           {/* RIGHT — Arsh thumbs up */}
           <div className="parallax-right relative z-[1] flex justify-start lg:justify-end select-none h-[clamp(9rem,44vw,12rem)] md:h-[300px] lg:h-[230px] pointer-events-none col-start-2 row-start-1 md:col-start-4 lg:col-start-1 rotate-3 md:rotate-0 lg:rotate-3 lg:translate-x-[18%] lg:translate-y-[30%]">
-            <img src={arshAudience} width={496} height={620} alt="" aria-hidden="true" className="h-full w-auto object-contain" loading="lazy" decoding="async" />
+            <SplashPhoto src={arshAudience} width={496} height={620} alt="" aria-hidden="true" className="h-full w-auto object-contain" loading="lazy" decoding="async" />
           </div>
 
         </div>

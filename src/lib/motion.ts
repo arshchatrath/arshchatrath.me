@@ -62,6 +62,16 @@ export function deviceTier(): Tier {
   if (typeof window === "undefined") return (cachedTier = 0);
   if (prefersReducedMotion()) return (cachedTier = 0);
 
+  // Phones and constrained devices never mount the WebGL renderer.
+  // Avoid spinning up and tearing down a GPU context on their first paint.
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const mem = nav.deviceMemory ?? 8;
+  const cores = navigator.hardwareConcurrency ?? 8;
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+
+  if (mem <= 4 || cores <= 4 || (coarse && window.innerWidth < 900)) {
+    return (cachedTier = 1);
+  }
   // No WebGL at all -> tier 0.
   try {
     const c = document.createElement("canvas");
@@ -77,14 +87,6 @@ export function deviceTier(): Tier {
     return (cachedTier = 0);
   }
 
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  const mem = nav.deviceMemory ?? 8;
-  const cores = navigator.hardwareConcurrency ?? 8;
-  const coarse = window.matchMedia("(pointer: coarse)").matches;
-
-  if (mem <= 4 || cores <= 4 || (coarse && window.innerWidth < 900)) {
-    return (cachedTier = 1);
-  }
   return (cachedTier = 2);
 }
 

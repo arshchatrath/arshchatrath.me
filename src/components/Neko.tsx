@@ -91,7 +91,8 @@ export default function Neko() {
   const ref = useRef<HTMLDivElement>(null);
   const switchRef = useRef<HTMLButtonElement>(null);
   // Only where there's a pointer to chase and motion is welcome.
-  const [enabled, setEnabled] = useState(false);
+  const [mode, setMode] = useState<"off" | "phone" | "pointer">("off");
+  const enabled = mode === "pointer";
   // On every time the site opens; switching it off lasts for this visit.
   const [follow, setFollow] = useState(true);
   const followRef = useRef(follow);
@@ -100,23 +101,29 @@ export default function Neko() {
   }, [follow]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    // Phones: it sleeps on the floating Resume button (.resume-fab).
-    const onPhone = window.matchMedia("(max-width: 639px)").matches;
-    // Tablets with touch: no pointer to chase, and nowhere to sleep.
-    if (!onPhone && window.matchMedia("(pointer: coarse)").matches) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (onPhone) followRef.current = false;
-    else setEnabled(true);
+    const phone = matchMedia("(max-width: 639px)");
+    const coarse = matchMedia("(pointer: coarse)");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setMode(reduced.matches ? "off" : phone.matches ? "phone" : coarse.matches ? "off" : "pointer");
+    sync();
+    const queries = [phone, coarse, reduced];
+    queries.forEach(query => query.addEventListener("change", sync));
+    return () => queries.forEach(query => query.removeEventListener("change", sync));
+  }, []);
 
+  useEffect(() => {
+    if (mode === "off") return;
+    const onPhone = mode === "phone";
+    const resume = onPhone ? document.querySelector(".resume-fab") : null;
+    if (onPhone && !resume) return;
     const el = ref.current;
     if (!el) return;
 
     // Home is on top of the switch, near its knob (on phones, on top of the
     // Resume button's right end).
     const home = () => {
-      const r = (onPhone ? document.querySelector(".resume-fab") : switchRef.current)?.getBoundingClientRect();
-      return r ? { x: r.right - 26, y: r.top - 13 } : { x: window.innerWidth - 60, y: window.innerHeight - 70 };
+      const r = (onPhone ? resume : switchRef.current)?.getBoundingClientRect();
+      return r ? { x: r.right - (onPhone ? 17 : 26), y: r.top - (onPhone ? 9 : 13) } : { x: window.innerWidth - 60, y: window.innerHeight - 70 };
     };
 
     let nekoX = -100;
@@ -129,8 +136,7 @@ export default function Neko() {
     let idleTime = 0;
     let idleAnimation: string | null = null;
     let idleFrame = 0;
-    let lastFrame = 0;
-    let raf = 0;
+    let timer = 0;
 
     const setSprite = (name: string, frame: number) => {
       const set = SPRITES[name];
@@ -147,7 +153,7 @@ export default function Neko() {
       idleTime += 1;
 
       // At home it naps; out chasing, it occasionally picks something to do.
-      if (!followRef.current && idleTime > 6 && idleAnimation === null) idleAnimation = "sleeping";
+      if ((onPhone || !followRef.current) && idleTime > 6 && idleAnimation === null) idleAnimation = "sleeping";
       if (idleTime > 10 && Math.floor(Math.random() * 200) === 0 && idleAnimation === null) {
         const options = ["sleeping", "scratchSelf"];
         if (nekoX < 32) options.push("scratchWallW");
@@ -221,31 +227,28 @@ export default function Neko() {
 
     // The sprite animates at 10fps by design — running it at display rate makes
     // it look like it's skating rather than trotting.
-    const loop = (now: number) => {
-      // The opening sequence is deliberately bare — no cat sitting on it.
-      if (!fieldState.introDone) {
-        el.style.opacity = "0";
-        raf = requestAnimationFrame(loop);
-        return;
-      }
-      if (!placed) {
-        ({ x: nekoX, y: nekoY } = home());
-        mouseX = nekoX;
-        mouseY = nekoY;
-        placed = true;
-      }
-      // on phones it's only there while the Resume button is
-      const show = onPhone ? (document.querySelector(".resume-fab.on") ? "1" : "0") : "1";
-      if (el.style.opacity !== show) el.style.opacity = show;
-      const sw = switchRef.current?.parentElement;
-      if (sw && sw.style.opacity !== "1") sw.style.opacity = "1";
-
-      if (now - lastFrame >= FRAME_MS) {
-        lastFrame = now;
+    const loop = () => {
+      if (document.hidden) return;
+      const show = fieldState.introDone && (!onPhone || resume?.classList.contains("on"));
+      const opacity = show ? "1" : "0";
+      if (el.style.opacity !== opacity) el.style.opacity = opacity;
+      const panel = switchRef.current?.parentElement;
+      if (panel && panel.style.opacity !== opacity) panel.style.opacity = opacity;
+      if (show) {
+        if (!placed || onPhone) {
+          ({ x: nekoX, y: nekoY } = home());
+          mouseX = nekoX;
+          mouseY = nekoY;
+          placed = true;
+        }
         step();
         el.style.transform = `translate3d(${nekoX - 16}px, ${nekoY - 16}px, 0)`;
       }
-      raf = requestAnimationFrame(loop);
+      timer = window.setTimeout(loop, FRAME_MS);
+    };
+    const onVisibility = () => {
+      clearTimeout(timer);
+      if (!document.hidden) loop();
     };
 
     const onMove = (e: PointerEvent) => {
@@ -253,19 +256,22 @@ export default function Neko() {
       mouseY = e.clientY;
     };
 
-    window.addEventListener("pointermove", onMove, { passive: true });
-    raf = requestAnimationFrame(loop);
+    if (!onPhone) window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+    loop();
 
     return () => {
-      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      el.style.opacity = "0";
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointermove", onMove);
     };
-  }, []);
+  }, [mode]);
 
   return (
     <>
       {enabled && (
-        <div className="fixed bottom-4 right-4 z-[9995]" style={{ opacity: 0, transition: "opacity 0.6s ease" }}>
+        <section aria-label="Cat animation" className="cat-switch fixed bottom-4 right-4 z-[9995]" style={{ opacity: 0, transition: "opacity 0.6s ease" }}>
           <button
             ref={switchRef}
             type="button"
@@ -275,7 +281,8 @@ export default function Neko() {
             onClick={() => setFollow((f) => !f)}
             className="flex items-center gap-3 rounded-full border border-white/10 bg-[#0b0b0b]/85 py-2 pl-4 pr-2.5 font-mono text-xs tracking-[0.06em] text-[#f5f0e8]/75 transition-colors hover:border-[#00B4D8]/50 hover:text-[#f5f0e8]"
           >
-            Do you like cats?
+            <span className="max-[1200px]:sr-only">Do you like cats?</span>
+            <span aria-hidden="true" className="min-[1200px]:hidden">Cats</span>
             <span
               aria-hidden="true"
               className={`relative h-[18px] w-8 rounded-full transition-colors duration-300 ${follow ? "bg-[#00B4D8]" : "bg-white/15"}`}
@@ -286,7 +293,7 @@ export default function Neko() {
               />
             </span>
           </button>
-        </div>
+        </section>
       )}
       <div
         ref={ref}

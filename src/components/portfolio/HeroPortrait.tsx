@@ -1,7 +1,34 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-const REVEAL_IMAGE = "/img/hero-reveal.png";
-const MAIN_IMAGE = "/img/hero-blue-shirt.png";
+const REVEAL_IMAGE = "/img/hero-reveal.webp";
+const PHONE_REVEAL = "/img/hero-reveal-680.webp";
+const MAIN_IMAGE = "/img/hero-blue-shirt.webp";
+type Sample = { x: number; y: number; born: number; width: number };
+
+// Offset the two sides along the local normal. Curved joins and a tapered
+// tail keep a quick stroke continuous, even across sparse pointer samples.
+function ribbon(samples: Sample[], now: number) {
+  if (samples.length < 2) return "";
+  const left: Point[] = [], right: Point[] = [];
+  samples.forEach(({ x, y, born, width }, i) => {
+    const a = samples[Math.max(0, i - 1)];
+    const b = samples[Math.min(samples.length - 1, i + 1)];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const t = (now - born) / 870;
+    const radius = width * Math.sin(Math.PI * Math.pow(Math.max(0, t), .63));
+    const k = radius / Math.max(1, Math.hypot(dx, dy));
+    left.push({x:x - dy*k, y:y + dx*k});
+    right.push({x:x + dy*k, y:y - dx*k});
+  });
+  const points = left.concat(right.reverse());
+  const mid = (a: Point, b: Point) => `${(a.x+b.x)/2} ${(a.y+b.y)/2}`;
+  let path = "M" + mid(points[points.length-1],points[0]);
+  points.forEach((p,i) => {
+    path += `Q${p.x} ${p.y} ${mid(p,points[(i+1)%points.length])}`;
+  });
+  return path + "Z";
+}
+
 const TRAIL_LIFETIME = 1800;
 const MAX_STROKES = 48;
 type Point = { x: number; y: number };
@@ -15,7 +42,9 @@ export default function HeroPortrait() {
   const svgRef = useRef<SVGSVGElement>(null);
   const trailRef = useRef<SVGGElement>(null);
   const binaryRef = useRef<SVGGElement>(null);
-  const [readyToReveal, setReadyToReveal] = useState(false);
+  const [revealLoaded, setRevealLoaded] = useState(false);
+  const [revealSrc, setRevealSrc] = useState<string>();
+  const [portraitSrc, setPortraitSrc] = useState<string>();
   const [mainLoaded, setMainLoaded] = useState(false);
 
   useEffect(() => {
@@ -24,22 +53,28 @@ export default function HeroPortrait() {
     const trail = trailRef.current;
     if (!host || !svg || !trail) return;
 
+    const compact = window.matchMedia("(max-width: 800px)");
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const pointer = window.matchMedia("(any-hover: hover) and (any-pointer: fine)");
+    const swash = host.querySelector<SVGPathElement>(".portrait-swash")!;
+    const trace = host.querySelector<SVGPathElement>(".portrait-trace")!;
+    let samples: Sample[] = [];
     let strokes: Stroke[] = [];
     let bits: Bit[] = [];
     let previous: Point | null = null;
     let frame = 0;
-    let ready = false;
-    let disposed = false;
+
     let lastStamp = 0;
     let lastBit = 0;
-    const image = new Image();
+
 
     const clear = () => {
       cancelAnimationFrame(frame);
       frame = 0;
       previous = null;
+      samples = [];
+      swash.removeAttribute("d");
+      trace.removeAttribute("d");
       strokes.forEach(({ node }) => node.remove());
       strokes = [];
       bits.forEach(({ node }) => node.remove());
@@ -49,22 +84,22 @@ export default function HeroPortrait() {
     };
     const sync = () => {
       clear();
-      setReadyToReveal(ready && !motion.matches && pointer.matches);
-      if (!motion.matches && pointer.matches && !image.src) image.src = REVEAL_IMAGE;
-    };
-    image.onload = () => {
-      if (disposed) return;
-      ready = true;
-      setReadyToReveal(!motion.matches && pointer.matches);
+      setRevealSrc(motion.matches ? undefined : compact.matches ? PHONE_REVEAL : REVEAL_IMAGE);
     };
 
     let lastPaint = 0;
     const tick = (now: number) => {
-      if (now - lastPaint < 1000 / 30) {
+      if (now - lastPaint < 1000 / 60 - 1) {
         frame = requestAnimationFrame(tick);
         return;
       }
       lastPaint = now;
+      if (samples.length) {
+        samples = samples.filter(p => now - p.born < 870);
+        const d = ribbon(samples, now);
+        swash.setAttribute("d", d);
+        trace.setAttribute("d", d);
+      }
       strokes = strokes.filter((stroke) => {
         const age = (now - stroke.born) / TRAIL_LIFETIME;
         if (age >= 1) {
@@ -88,7 +123,7 @@ export default function HeroPortrait() {
         bit.node.setAttribute("y", String(bit.y + age * 75));
         return true;
       });
-      frame = strokes.length || bits.length ? requestAnimationFrame(tick) : 0;
+      frame = strokes.length || bits.length || samples.length ? requestAnimationFrame(tick) : 0;
     };
 
     const paint = (d: string, width: number, now: number) => {
@@ -117,12 +152,13 @@ export default function HeroPortrait() {
     };
 
     const move = (event: PointerEvent) => {
-      if (!ready || motion.matches || !pointer.matches || event.pointerType === "touch") return;
+      if (host.dataset.revealReady !== "true" || motion.matches) return;
+      const now = performance.now();
+      if (previous && now - lastStamp < 12) return;
       const matrix = svg.getScreenCTM();
       if (!matrix) return;
       // Inverse transform keeps the trail aligned during the entrance animation.
       const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-      const now = performance.now();
       // This separate SVG sits below both photographs, so digits never cover a face.
       if (binaryRef.current && now - lastBit > 45) {
         for (let i = 0; i < 3; i++) {
@@ -139,13 +175,31 @@ export default function HeroPortrait() {
         }
         lastBit = now;
       }
-      if (previous && now - lastStamp < 30) return;
       const start = previous ?? point;
       const distance = Math.hypot(point.x - start.x, point.y - start.y);
-      const width = 310 + Math.min(distance * 0.9, 150) + Math.sin(now * 0.008) * 25;
-      paint(`M ${start.x} ${start.y} L ${point.x + 0.01} ${point.y}`, width, now);
+      if (event.pointerType === "touch" || distance < 14) {
+        // A slow hover still opens a round window into the second portrait.
+        paint(`M ${start.x} ${start.y} L ${point.x + .01} ${point.y}`, event.pointerType === "touch" ? 545 : 270, now);
+      }
+      if (!previous || now - lastStamp > 180) samples = [];
+      samples.push({x: point.x, y: point.y, born: now, width: 88 + Math.min(65,distance * .44)});
+      if (samples.length > 54) samples.shift();
+      if (!frame) frame = requestAnimationFrame(tick);
       previous = point;
       lastStamp = now;
+    };
+    // Expand a tap from its contact point, then let the existing trail fade it.
+    const tap = (event: PointerEvent) => {
+      previous = null;
+      if (event.pointerType !== "touch" || host.dataset.revealReady !== "true") return;
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+      paint(`M ${point.x} ${point.y} h0.01`, 3400, performance.now());
+      const node = strokes[strokes.length - 1].node;
+      node.animate([{ strokeWidth: "480px" }, { strokeWidth: "3400px" }], {
+        duration: 450, easing: "cubic-bezier(.25,.75,.25,1)",
+      });
     };
     const leave = () => { previous = null; };
     const visibility = () => {
@@ -161,29 +215,36 @@ export default function HeroPortrait() {
     visibility();
     section?.addEventListener("pointermove", follow, { passive: true });
     section?.addEventListener("pointerleave", resetPosition);
+    host.addEventListener("pointerdown", move, { passive: true });
+    host.addEventListener("pointercancel", leave);
+    host.addEventListener("pointerup", tap);
     host.addEventListener("pointermove", move, { passive: true });
     host.addEventListener("pointerleave", leave);
     motion.addEventListener("change", sync);
     pointer.addEventListener("change", sync);
+    compact.addEventListener("change", sync);
     document.addEventListener("visibilitychange", visibility);
 
     return () => {
-      disposed = true;
-      image.onload = null;
+
       clear();
       section?.removeEventListener("pointermove", follow);
       section?.removeEventListener("pointerleave", resetPosition);
       observer.disconnect();
+      host.removeEventListener("pointerdown", move);
+      host.removeEventListener("pointercancel", leave);
+      host.removeEventListener("pointerup", tap);
       host.removeEventListener("pointermove", move);
       host.removeEventListener("pointerleave", leave);
       motion.removeEventListener("change", sync);
       pointer.removeEventListener("change", sync);
+      compact.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, []);
 
   return (
-    <div ref={hostRef} className="hero-portrait" data-cursor-brush data-no-scan data-reveal-ready={readyToReveal && mainLoaded}>
+    <div ref={hostRef} className="hero-portrait" data-cursor-brush data-no-scan data-reveal-ready={!!revealSrc && revealLoaded && mainLoaded}>
       <svg className="hero-contours" viewBox="0 0 1080 1440" fill="none" aria-hidden="true">
         <g className="hero-contours-outer">
           <path d="M 520 70 C 900 -40 1080 380 970 620 S 1170 1040 860 1300 S 80 1320 110 1000 S -80 410 220 180 S 410 110 520 70 Z" />
@@ -198,10 +259,14 @@ export default function HeroPortrait() {
       <div className="hero-silhouette hero-silhouette-one" aria-hidden="true" />
       <div className="hero-silhouette hero-silhouette-two" aria-hidden="true" />
       <svg className="hero-binary-trail" viewBox="0 0 1080 1440" aria-hidden="true">
+        <path className="portrait-trace" fill="#c2f7ff" opacity=".24" />
         <g ref={binaryRef} />
       </svg>
       <img
         src={MAIN_IMAGE}
+        srcSet={`/img/hero-blue-shirt-500.webp 500w, ${MAIN_IMAGE} 940w`}
+        sizes="(max-width: 800px) min(66vw, 364px), min(36vw, 615px)"
+        onLoad={event => setPortraitSrc(event.currentTarget.currentSrc)}
         width={1080}
         height={1440}
         alt="Arsh Chatrath speaking at a microphone"
@@ -212,24 +277,34 @@ export default function HeroPortrait() {
       />
       <svg ref={svgRef} className="hero-portrait-reveal" viewBox="0 0 1080 1440" aria-hidden="true">
         <defs>
+          <filter id={`${id}-mono`} colorInterpolationFilters="sRGB">
+            <feColorMatrix values=".284 .954 .096 0 -.097
+                                    .284 .954 .096 0 -.097
+                                    .284 .954 .096 0 -.097
+                                    0 0 0 1 0" />
+          </filter>
           <g id={`${id}-strokes`} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+            <path className="portrait-swash" fill="currentColor" stroke="none" />
             <g ref={trailRef} />
-            <path className="hero-idle-reveal" d="M 80 410 Q 490 220 1000 530" pathLength="1" />
-            <path className="hero-idle-reveal hero-idle-reveal-second" d="M 160 950 Q 590 610 960 820" pathLength="1" />
           </g>
+          {/* Animate both mask instances directly. A transform on the source in
+              defs does not reliably repaint the cloned paths in Chromium. */}
+          <path id={`${id}-wave`} d="M-40 110 Q270 -90 550 45 T1120 -80 V1580 Q760 1410 490 1530 T-40 1550Z" />
           <mask id={`${id}-trail`} maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1440" style={{ maskType: "luminance" }}>
             <use href={`#${id}-strokes`} color="white" />
+            <use href={`#${id}-wave`} className="hero-idle-reveal" fill="white" />
           </mask>
           <mask id={`${id}-base`} maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1440" style={{ maskType: "luminance" }}>
             <rect width="1080" height="1440" fill="white" />
             <use href={`#${id}-strokes`} color="black" />
+            <use href={`#${id}-wave`} className="hero-idle-reveal" fill="black" />
           </mask>
         </defs>
         {/* Both portraits fill the same frame and share its bottom crop. */}
-        <image className="hero-main-layer" href={MAIN_IMAGE} x="43.2" y="-48" width="993.6" height="1488" preserveAspectRatio="xMidYMin slice" mask={`url(#${id}-base)`} onLoad={() => setMainLoaded(true)} />
-        <image href={REVEAL_IMAGE} width="1080" height="1440" preserveAspectRatio="xMidYMin slice" mask={`url(#${id}-trail)`} />
+        <image filter={`url(#${id}-mono)`} href={portraitSrc} x="43.2" y="-48" width="993.6" height="1488" preserveAspectRatio="xMidYMin slice" mask={`url(#${id}-base)`} onLoad={() => setMainLoaded(true)} />
+        <image href={revealSrc} onLoad={() => setRevealLoaded(true)} width="1080" height="1440" preserveAspectRatio="xMidYMin slice" mask={`url(#${id}-trail)`} />
       </svg>
-      <span className="hero-reveal-hint" aria-hidden="true"><span /> Hover to discover</span>
+      <span className="hero-reveal-hint" aria-hidden="true"><span /><span className="portrait-desktop">Hover to discover</span><span className="portrait-touch">Tap to discover</span></span>
     </div>
   );
 }
